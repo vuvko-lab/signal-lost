@@ -95,15 +95,15 @@ Introduce the build pipeline and vendor DataScript without changing game behavio
 
 ## M2 — Persistence + sifting core — design §6.2, §7.1–7.2
 
-- [ ] **Persist interactions** (§6.2): `checkInteraction` writes `Relationship {from,to,charge,role}`
+- [x] **Persist interactions** (§6.2): `checkInteraction` writes `Relationship {from,to,charge,role}`
       and `Impression {source,target,value,cause_event_id}`; failed `distress` → negative impression.
       *Test:* a refused rescue creates a B→A negative impression citing the cause event.
-- [ ] **`js/sift.js`** (new, §7.1): DataScript store init/upserts, retrospective pattern runner.
-- [ ] **`js/patterns.js`** (new, §7.2): patterns as data. Starter set (port 3–4): **Betrayed
+- [x] **`js/sift.js`** (new, §7.1): DataScript store init/upserts, retrospective pattern runner.
+- [x] **`js/patterns.js`** (new, §7.2): patterns as data. Starter set (port 3–4): **Betrayed
       signal**, **Pyrrhic breach**, **Cascade of failures**, **Last of a culture**. Each maps to a
       microstory + optional spawned clock/mission. *Tests:* hand-built fact sequences trigger the
       right pattern and nothing else (incl. the `not-join` guard on Betrayed signal).
-- [ ] **Surface one microstory** in the tick pipeline + UI.
+- [x] **Surface one microstory** in the tick pipeline + UI.
 - **Go (§11 M2):** a failed rescue creates a grudge that later visibly changes a vessel's
   text/behavior when the two meet.
 
@@ -189,6 +189,17 @@ Introduce the build pipeline and vendor DataScript without changing game behavio
   vendored; `node --test` runner with `test/` dir; seedable RNG (`setSeed`/`rand`) in data.js;
   `js/store.js` DataScript wrapper; index.html loads the bundle. 6 tests green; build clean; game
   behavior unchanged (verified: pre-existing simulate crash reproduces identically with/without M0).
+- 2026-06-30: **M2 complete (persistence + sifting core).** `js/sift.js` (relationship/
+  impression upserts, getCharge/hasGrudge, retrospective `sift()` runner) + `js/patterns.js`
+  (Betrayed Signal w/ not-join guard, Cascade of Failures, Pyrrhic Breach, Last of a Culture).
+  Wired into the tick: interactions persist as facts; distress → culture-driven aid/refuse →
+  trust/grudge impressions; grudges re-color later meetings and override aid; `maybeSurfaceMicrostory`
+  surfaces one surprise-ranked, cooldowned story per tick; clock_fill facts for Pyrrhic. Moved ALL
+  game.js randomness to seedable `rand()` (determinism for §11 M3). Fixed pre-existing
+  `highlightLogText` span-mangle bug. 58 tests green; verified in headless Chromium (all 4 patterns
+  surface with designations; grudge loop unit-proven). Go MET. NOTE: distress/grudges are
+  intentionally rare (a vessel must be near-death); the loop is proven by unit tests more than by
+  any single sim run.
 - 2026-06-30: **M1 complete (alpha — a full game on its own).** BitD resolution engine
   (`js/resolve.js`) + clocks (`js/clocks.js`), wired into `tick()` via `resolvePhase`; thin
   mind/body vessel fields; structured Events to the fact store; goal-fill phase skip + danger-fill
