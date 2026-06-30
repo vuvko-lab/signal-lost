@@ -115,10 +115,10 @@ Introduce the build pipeline and vendor DataScript without changing game behavio
       completion; **surprise ranking** ("Select the Unexpected"), surface one, don't dump.
 - [x] **Faction clocks** (§5.3): one long-term clock per culture from `FACTION_DESIRES`; ticked by
       mission completion + global phenomena; **reshape-only** (new priority missions / zone control).
-- [ ] **Pattern-attached templates** (§8): multiple microstory templates per pattern, picked with
+- [x] **Pattern-attached templates** (§8): multiple microstory templates per pattern, picked with
       variety; extend `check-vars.mjs` for the new tags. (LLM tournament run needs a DeepInfra key —
       wire the structure; the offline generation step is documented, not executed here.)
-- [ ] **Culture-driven position/effect trading** (§4 stances fully wired): a culture may trade
+- [x] **Culture-driven position/effect trading** (§4 stances fully wired): a culture may trade
       position for effect (push) or effect for position (play safe) before the roll.
 - **Go (§11 M3):** different seeds diverge into recognizably different sifted stories; the same seed
   reproduces exactly (determinism via the seeded RNG).
@@ -131,13 +131,13 @@ The operator must **connect to** autonomous agents already living in the world, 
 SCAN selects a random un-monitored agent from a persistent field; disconnect returns it alive.
 (Foundational — lands before M4/M5, which build on the agent lifecycle.)
 
-- [ ] `state.world.field`: pre-seed a population of agents at world creation; replenish over time.
-- [ ] `connectFromField()`: move a random field agent into `state.vessels` (monitored) + schedule
+- [x] `state.world.field`: pre-seed a population of agents at world creation; replenish over time.
+- [x] `connectFromField()`: move a random field agent into `state.vessels` (monitored) + schedule
       its first tick; generate a fresh agent only if the field is empty. SCAN calls this, not
       `createVessel`. Narration: "connection established," not "new signal / recruited."
-- [ ] Disconnect returns the agent to `state.field` **alive** (death still removes permanently).
-- [ ] Keep `createVessel()` working (tests/internal) as "add a monitored agent."
-- [ ] UI: SCAN copy reflects connecting to an existing agent; show field size if useful.
+- [x] Disconnect returns the agent to `state.field` **alive** (death still removes permanently).
+- [x] Keep `createVessel()` working (tests/internal) as "add a monitored agent."
+- [x] UI: SCAN copy reflects connecting to an existing agent; show field size if useful.
 - **Go:** SCAN connects to a pre-existing agent; disconnecting then re-scanning can surface the same
   agent (it kept living in the field), and the field persists across save/load.
 - **Deferred:** background simulation of unwatched agents (dovetails with §13.4 lazy generation).
@@ -210,6 +210,16 @@ SCAN selects a random un-monitored agent from a persistent field; disconnect ret
   vendored; `node --test` runner with `test/` dir; seedable RNG (`setSeed`/`rand`) in data.js;
   `js/store.js` DataScript wrapper; index.html loads the bundle. 6 tests green; build clean; game
   behavior unchanged (verified: pre-existing simulate crash reproduces identically with/without M0).
+- 2026-06-30: **M3 complete (beta — full engine).** Incremental sifting/foreshadowing
+  (doom_imminent, revenge_proximity, cascade_warning) + surprise ranking (selectUnexpected);
+  faction clocks per culture that reshape the world (surge + zone control) on fill; culture
+  position/effect trading (push/safe); pattern-attached template variants; new Rival Ascends
+  pattern. Go MET: same seed reproduces the sifted story exactly, different seeds diverge (both
+  asserted). 75 tests green.
+- 2026-06-30: **M3.5 complete (agent field — owner design correction §17).** World pre-seeds a
+  field of autonomous agents; SCAN connects to an existing one (connectFromField), disconnect
+  returns it to the field alive (disconnectVessel), persists across save/load. createVessel split
+  into buildAgent (no monitoring) + push. Headless smoke verified. 71→ tests green.
 - 2026-06-30: **M2 complete (persistence + sifting core).** `js/sift.js` (relationship/
   impression upserts, getCharge/hasGrudge, retrospective `sift()` runner) + `js/patterns.js`
   (Betrayed Signal w/ not-join guard, Cascade of Failures, Pyrrhic Breach, Last of a Culture).
