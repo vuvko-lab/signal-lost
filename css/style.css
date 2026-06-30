@@ -472,6 +472,14 @@ html, body {
 .log-entry.outcome-partial { border-left: 2px solid rgba(255, 176, 0, 0.3); padding-left: 4px; }
 .log-entry.outcome-crit { border-left: 2px solid rgba(0, 229, 255, 0.4); padding-left: 4px; }
 
+/* Sifted microstory — a recognized pattern surfacing from the fact store (§7) */
+.log-entry.microstory-entry {
+  border-left: 2px solid var(--purple);
+  padding-left: 6px;
+  color: var(--purple);
+  background: rgba(176, 96, 255, 0.05);
+}
+
 /* Relay mission objective — cyan accent */
 .vessel-objective.relay-objective {
   border-left: 3px solid var(--cyan);

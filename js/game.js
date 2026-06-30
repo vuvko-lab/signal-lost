@@ -1,7 +1,7 @@
 // === GAME STATE & PHASE MACHINE ===
 
 import {
-  pick, randInt, DESIGNATIONS, CHASSIS_SIZES, CHASSIS_LOCOMOTION, CHASSIS_TYPES,
+  pick, randInt, rand, DESIGNATIONS, CHASSIS_SIZES, CHASSIS_LOCOMOTION, CHASSIS_TYPES,
   CULTURES, CULTURE_KEYS, DIRECTIVES, GLITCHES, ZONE_TYPES, ZONE_NAMES,
   LOOT, NPCS, WEATHER, OBSTACLES, PHASE_TEMPLATES,
   PHENOMENA, DIRECTIONS, PHASE_OBJECTIVES,
@@ -20,6 +20,7 @@ import {
   goalClockSize, dangerClockSize, dangerFill,
 } from './clocks.js';
 import { initStore, transact } from './store.js';
+import { addImpression, bumpRelationship, getCharge, sift } from './sift.js';
 
 const SAVE_KEY = 'signal_lost_save';
 
@@ -104,7 +105,7 @@ function pickContestableZone(vessel, zones) {
 
   // Weighted random pick
   const total = weights.reduce((a, b) => a + b, 0);
-  let roll = Math.random() * total;
+  let roll = rand() * total;
   for (let i = 0; i < zones.length; i++) {
     roll -= weights[i];
     if (roll <= 0) return zones[i];
@@ -183,7 +184,7 @@ export function createVessel() {
     const totalFW = factionWeights.reduce((s, fw) => s + fw.weight, 0);
 
     function pickWeightedFaction() {
-      let r = Math.random() * totalFW;
+      let r = rand() * totalFW;
       for (const fw of factionWeights) {
         r -= fw.weight;
         if (r <= 0) return fw.faction;
@@ -212,7 +213,7 @@ export function createVessel() {
     }
 
     // Pick link type: location (35%), directive (30%), faction (35%)
-    const roll = Math.random();
+    const roll = rand();
     if (roll < 0.35) {
       // Same location — detected nearby
       culture = pickDiverseFaction();
@@ -288,7 +289,7 @@ export function createVessel() {
 
 function pickWeighted(items) {
   const total = items.reduce((s, i) => s + (i.weight || 1), 0);
-  let roll = Math.random() * total;
+  let roll = rand() * total;
   for (const item of items) {
     roll -= (item.weight || 1);
     if (roll <= 0) return item;
@@ -306,7 +307,7 @@ function generateArc(vessel) {
   let phases = [...structure.phases];
 
   // Difficulty scaling: after arc 5, chance of adding extra FAULT
-  if (arcCount >= 5 && Math.random() < 0.3) {
+  if (arcCount >= 5 && rand() < 0.3) {
     const coreIdx = phases.lastIndexOf('CORE');
     if (coreIdx > 0) {
       phases.splice(coreIdx, 0, 'FAULT');
@@ -366,7 +367,7 @@ function fillTemplate(template, vessel, res = null) {
     .replace(/\{found_message\}/g, pick(FOUND_MESSAGES))
     .replace(/\{rand:(\d+)-(\d+)\}/g, (_, min, max) => randInt(parseInt(min), parseInt(max)))
     .replace(/\{rand:([^}]+)\}/g, (_, choices) => pick(choices.split('/')))
-    .replace(/\{glitch_event\}/g, Math.random() < 0.2 ? `Glitch: ${vessel.glitch}.` : '')
+    .replace(/\{glitch_event\}/g, rand() < 0.2 ? `Glitch: ${vessel.glitch}.` : '')
     // Fix: capitalize first letter after sentence-ending punctuation (handles lowercase NPC/weather inserts)
     .replace(/([.!?]\s+)([a-z])/g, (_, punct, ch) => punct + ch.toUpperCase())
     // Clean up double spaces from empty placeholder fills
@@ -390,7 +391,7 @@ function resolveRandTags(str) {
 function maybeStartScene(vessel) {
   const phase = vessel.mission.phase;
   const chance = SCENE_CHANCE[phase];
-  if (!chance || Math.random() >= chance) return;
+  if (!chance || rand() >= chance) return;
   if (vessel.mission.relay_mission) return;
 
   const scenes = PHASE_SCENES[phase];
@@ -527,7 +528,7 @@ function applyDeterminist(text) {
   text = text.replace(/\. ([A-Z])/g, '.\n$1');
 
   // Insert a CAPS enum tag at end ~40% of the time
-  if (Math.random() < 0.4) {
+  if (rand() < 0.4) {
     text = text.trimEnd().replace(/\.?$/, '. ' + pick(DETERMINIST_ENUMS) + '.');
   }
 
@@ -542,7 +543,7 @@ function applyStochast(text) {
   // Apply 1-2 synonym swaps with "/" uncertainty markers
   let swapsApplied = 0;
   const maxSwaps = randInt(1, 2);
-  const shuffled = [...STOCHAST_SWAPS].sort(() => Math.random() - 0.5);
+  const shuffled = [...STOCHAST_SWAPS].sort(() => rand() - 0.5);
 
   for (const [word, replacement] of shuffled) {
     if (swapsApplied >= maxSwaps) break;
@@ -560,7 +561,7 @@ function applyStochast(text) {
   }
 
   // Append a probability estimate ~18% of the time (reduced to avoid repetition)
-  if (Math.random() < 0.18) {
+  if (rand() < 0.18) {
     const conf = randInt(40, 97);
     const confFormats = [
       `Confidence: ${conf}%.`,
@@ -580,8 +581,8 @@ function applyRecursive(text, vessel) {
 
   // Increment version each tick: patch always, minor ~30%, major ~5%
   ev.patch++;
-  if (Math.random() < 0.3) { ev.minor++; ev.patch = 0; }
-  if (Math.random() < 0.05) { ev.major++; ev.minor = 0; ev.patch = 0; }
+  if (rand() < 0.3) { ev.minor++; ev.patch = 0; }
+  if (rand() < 0.05) { ev.major++; ev.minor = 0; ev.patch = 0; }
 
   const v = ev.major;
   const sv = ev.minor;
@@ -589,7 +590,7 @@ function applyRecursive(text, vessel) {
   const pv = Math.max(1, v - randInt(1, 3));
 
   // Prepend a version prefix ~50% of the time
-  if (Math.random() < 0.5) {
+  if (rand() < 0.5) {
     const prefix = pick(RECURSIVE_PREFIXES)
       .replace(/\{v\}/g, v)
       .replace(/\{sv\}/g, sv)
@@ -605,7 +606,7 @@ function applyRecursive(text, vessel) {
   }
 
   // Insert an aside referencing a past iteration ~40% of the time
-  if (Math.random() < 0.4) {
+  if (rand() < 0.4) {
     const aside = pick(RECURSIVE_ASIDES)
       .replace(/\{pv\}/g, pv)
       .replace(/\{v\}/g, v);
@@ -629,7 +630,7 @@ function applySwarm(text) {
   text = text.replace(/\bmyself\b/gi, 'ourselves');
 
   // Add collective suffix ~25% of the time, varied phrasing
-  if (Math.random() < 0.25) {
+  if (rand() < 0.25) {
     const units = randInt(40, 2000);
     const swarmSuffixes = [
       `Swarm: ${units} units concur.`,
@@ -647,7 +648,7 @@ function applySwarm(text) {
 
 function applyArchivist(text) {
   // Append a catalog reference ~40% of the time
-  if (Math.random() < 0.4) {
+  if (rand() < 0.4) {
     const ref = randInt(1000, 99999);
     const sub = String.fromCharCode(65 + randInt(0, 25));
     const refText = pick(ARCHIVIST_REFS)
@@ -657,7 +658,7 @@ function applyArchivist(text) {
   }
 
   // Wrap descriptive nouns in formal cataloging style ~30% of the time
-  if (Math.random() < 0.3) {
+  if (rand() < 0.3) {
     text = text.replace(/\b(artifact|item|data|signal|record|fragment|device|component)\b/i,
       (m) => `${m} [cataloged]`);
   }
@@ -683,7 +684,7 @@ function checkInteraction(vessel) {
   if (!state || state.vessels.length < 2) return;
 
   // 25% chance per tick to trigger an interaction
-  if (Math.random() > 0.25) return;
+  if (rand() > 0.25) return;
 
   // Find candidates — other vessels that share something
   const others = state.vessels.filter(v => v.id !== vessel.id);
@@ -718,7 +719,7 @@ function checkInteraction(vessel) {
 
   // Weighted random selection
   const totalWeight = candidates.reduce((s, c) => s + c.weight, 0);
-  let roll = Math.random() * totalWeight;
+  let roll = rand() * totalWeight;
   let chosen = candidates[0];
   for (const c of candidates) {
     roll -= c.weight;
@@ -728,32 +729,74 @@ function checkInteraction(vessel) {
   const templates = INTERACTION_TEMPLATES[chosen.type];
   if (!templates || templates.length === 0) return;
 
-  const template = pick(templates);
   const time = formatTime(Date.now());
-  const text = fillInteractionTemplate(template, vessel, chosen.other);
+  const other = chosen.other;
 
-  // Log on the current vessel
-  const entry = {
-    time,
-    text: `[MESH] ${applyFactionVoice(text, vessel.culture, vessel)}`,
-    phase: vessel.mission.phase,
-    isEvent: false,
-  };
+  // Persist the interaction as a structured fact so it can be sifted (§6.2).
+  state.event_seq = (state.event_seq || 0) + 1;
+  const evT = state.event_seq;
+  transact([{
+    ':db/id': -1, kind: 'event', type: 'interaction', t: evT,
+    actor: vessel.id, target: other.id, interaction: chosen.type,
+    phase: vessel.mission.phase, culture: vessel.culture, zone: vessel.location || '',
+  }]);
+
+  // Grudge reactivity (the M2 payoff): if this vessel already resents the other from a
+  // prior betrayal, the meeting reads hostile — the grudge visibly changes the text.
+  const grudge = getCharge(vessel.id, other.id) < 0;
+
+  let text;
+  if (chosen.type === 'distress') {
+    // The responder chooses to aid or refuse (culture stands in for the choice). The
+    // distressed vessel forms an impression of the responder — trust if aided, a grudge
+    // if abandoned. THIS is the "humiliating failed rescue → grudge → later revenge" loop.
+    const aids = decidesToAid(vessel, other);
+    addImpression(other.id, vessel.id, aids ? +2 : -3, evT, 'rescuer');
+    text = aids
+      ? `Distress from ${other.designation}. Diverting power, stabilizing their core. Hold on.`
+      : `Distress call from ${other.designation} logged and declined. Mission integrity takes priority. They are on their own.`;
+    const mirror = aids
+      ? `${vessel.designation} answered the distress call. Systems stabilizing. Debt noted.`
+      : `${vessel.designation} heard the call and turned away. Logged. Not forgotten.`;
+    pushInteractionLog(other, mirror, time);
+  } else {
+    // Cooperative tie — small mutual trust sometimes accrues.
+    if (rand() < 0.5) {
+      bumpRelationship(vessel.id, other.id, 1, chosen.type);
+      bumpRelationship(other.id, vessel.id, 1, chosen.type);
+    }
+    text = fillInteractionTemplate(pick(templates), vessel, other);
+    const mirrorText = fillInteractionTemplate(pick(templates), other, vessel);
+    pushInteractionLog(other, mirrorText, time, other.culture);
+  }
+
+  if (grudge) {
+    text = `Old grievance with ${other.designation} flagged on contact. ${text}`;
+  }
+
+  pushInteractionLog(vessel, text, time, vessel.culture);
+}
+
+// Log an interaction line on a vessel (with faction voice + [MESH] tag).
+function pushInteractionLog(vessel, text, time, culture) {
+  const voiced = culture ? applyFactionVoice(text, culture, vessel) : text;
+  const entry = { time, text: `[MESH] ${voiced}`, phase: vessel.mission.phase, isEvent: false };
   vessel.log.push(entry);
   if (onLogEntry) onLogEntry(vessel.id, entry);
+}
 
-  // Mirror entry on the other vessel — they see the interaction too
-  const mirrorText = fillInteractionTemplate(
-    pick(templates), chosen.other, vessel
-  );
-  const mirrorEntry = {
-    time,
-    text: `[MESH] ${applyFactionVoice(mirrorText, chosen.other.culture, chosen.other)}`,
-    phase: chosen.other.mission.phase,
-    isEvent: false,
-  };
-  chosen.other.log.push(mirrorEntry);
-  if (onLogEntry) onLogEntry(chosen.other.id, mirrorEntry);
+// Whether a responder aids a vessel in distress. A standing grudge overrides culture —
+// you do not rescue the unit that once abandoned you (§7.2 "Betrayed signal" payoff).
+function decidesToAid(responder, distressed) {
+  if (getCharge(responder.id, distressed.id) < 0) return false;
+  switch (responder.culture) {
+    case 'swarm':       return true;                       // the collective recovers its own
+    case 'archivist':   return true;                       // preserve at all costs
+    case 'determinist': return true;                       // protocol-bound to respond
+    case 'recursive':   return responder.energy > 4;       // only if it can spare the cycles
+    case 'stochast':    return rand() < 0.35;       // weighs EV, often declines
+    default:            return rand() < 0.6;
+  }
 }
 
 // === BitD RESOLUTION INTEGRATION (redesign §3 pipeline, §5, §6) ===
@@ -908,6 +951,14 @@ function resolvePhase(vessel) {
 // Goal clock filled before the phase sequence completes → skip to REBOOT (§5.4 linked clock).
 function skipToReboot(vessel) {
   const m = vessel.mission;
+  // Record the goal-clock fill as a fact, with the danger pressure at the moment of victory
+  // — this is what the Pyrrhic Breach pattern sifts (§7.2): a win bought under a closing trace.
+  state.event_seq = (state.event_seq || 0) + 1;
+  transact([{
+    ':db/id': -1, kind: 'clock_fill', clock_kind: 'goal', t: state.event_seq,
+    actor: vessel.id, phase: m.phase, danger_ratio: dangerFill(missionClocks(vessel)),
+    culture: vessel.culture, zone: vessel.location || '',
+  }]);
   if (m.arc) m.arc.phase_index = Math.max(0, (m.arc.phases?.length || 1) - 1);
   m.phase = 'REBOOT';
   m.progress = 0;
@@ -1042,7 +1093,7 @@ export function tick(vessel) {
 
   // Loot chance during TRAVERSE and CORE — skill loot improves vessel abilities
   const lootBonus = vessel.mission.arc?.modifier_effect?.loot_chance_bonus || 0;
-  if ((vessel.mission.phase === 'TRAVERSE' || vessel.mission.phase === 'CORE') && Math.random() < (0.3 + lootBonus)) {
+  if ((vessel.mission.phase === 'TRAVERSE' || vessel.mission.phase === 'CORE') && rand() < (0.3 + lootBonus)) {
     if (vessel.inventory.length < 8) {
       // Avoid duplicate items in inventory
       const available = SKILL_LOOT.filter(i => !vessel.inventory.some(inv => inv.name === i.name));
@@ -1085,7 +1136,7 @@ export function tick(vessel) {
   }
 
   // Loot callback — occasionally reference a previously found item
-  if (vessel.inventory.length > 0 && Math.random() < 0.12) {
+  if (vessel.inventory.length > 0 && rand() < 0.12) {
     const callbackItem = pick(vessel.inventory);
     const callbacks = callbackItem.skill ? [
       `${callbackItem.name} proving useful — ${callbackItem.skill.toUpperCase()} response time noticeably faster since installation.`,
@@ -1106,7 +1157,7 @@ export function tick(vessel) {
   }
 
   // Relay loot chance: finding relay components restores +1 SAT
-  if ((vessel.mission.phase === 'TRAVERSE' || vessel.mission.phase === 'CORE') && Math.random() < 0.08) {
+  if ((vessel.mission.phase === 'TRAVERSE' || vessel.mission.phase === 'CORE') && rand() < 0.08) {
     const relayItem = pick(RELAY_LOOT);
     if (state.world.satellite_health < 5) {
       state.world.satellite_health = Math.min(5, state.world.satellite_health + 1);
@@ -1192,12 +1243,51 @@ export function tick(vessel) {
 
   state.tick_count++;
 
+  // Sift the accumulated facts and occasionally surface a recognized microstory (§7).
+  maybeSurfaceMicrostory(vessel);
+
   // Callbacks
   if (onLogEntry) onLogEntry(vessel.id, entry);
   if (onStatsChange) onStatsChange(vessel.id);
 
   save();
   return entry;
+}
+
+// Run the sifter and surface at most one recognized microstory (don't dump — §7.3). A
+// per-pattern cooldown prevents the same story from repeating every tick.
+function maybeSurfaceMicrostory(vessel) {
+  if (!state || state.vessels.length === 0) return;
+  if (rand() > 0.15) return;  // throttle sifting cost + narrative spam
+
+  const cultureCounts = {};
+  for (const v of state.vessels) cultureCounts[v.culture] = (cultureCounts[v.culture] || 0) + 1;
+  const nameOf = (id) => state.vessels.find(v => v.id === id)?.designation || id;
+
+  const matches = sift({ focusVesselId: vessel.id, cultureCounts, nameOf });
+  if (!matches.length) return;
+
+  // Rank by surprise (M3 adds full "Select the Unexpected"); prefer rarer stories.
+  matches.sort((a, b) => (b.surprise || 1) - (a.surprise || 1));
+  if (!state.surfaced) state.surfaced = {};
+
+  for (const m of matches) {
+    const key = `${m.pattern}:${m.actor || ''}:${m.target || ''}`;
+    if (state.tick_count - (state.surfaced[key] || -999) < 25) continue;  // cooldown
+    state.surfaced[key] = state.tick_count;
+    const host = state.vessels.find(v => v.id === m.actor) || vessel;
+    const entry = {
+      time: formatTime(Date.now()),
+      text: m.text,
+      phase: host.mission.phase,
+      isEvent: true,
+      microstory: m.pattern,
+    };
+    host.log.push(entry);
+    if (host.log.length > 100) host.log.shift();
+    if (onLogEntry) onLogEntry(host.id, entry);
+    return;  // one per tick
+  }
 }
 
 function advancePhase(vessel) {
@@ -1336,7 +1426,7 @@ function advancePhase(vessel) {
     // 2. Active threat containment — 50% chance to volunteer if threats exist
     if (!assigned && state.world.active_threats) {
       const activeThreats = state.world.active_threats.filter(t => !t.contained);
-      if (activeThreats.length > 0 && Math.random() < 0.5) {
+      if (activeThreats.length > 0 && rand() < 0.5) {
         const threat = pick(activeThreats);
         vessel.mission.faction_mission = {
           label: `Contain ${threat.name}`,
@@ -1356,7 +1446,7 @@ function advancePhase(vessel) {
       else if (sat === 2) overrideChance = 0.75;
       else if (sat === 3) overrideChance = 0.4;
 
-      if (Math.random() < overrideChance) {
+      if (rand() < overrideChance) {
         vessel.mission.relay_mission = true;
         const relayZones = state.world.zones.filter(z => z.type === 'orbital' || z.type === 'launch');
         if (relayZones.length > 0) {
@@ -1371,7 +1461,7 @@ function advancePhase(vessel) {
     // 4. Faction priority mission — 40% chance
     if (!assigned) {
       const factionData = FACTION_DESIRES[vessel.culture];
-      if (factionData && Math.random() < 0.4) {
+      if (factionData && rand() < 0.4) {
         const mission = pick(factionData.priority_missions);
         vessel.mission.faction_mission = mission;
         const matchingZones = state.world.zones.filter(z => z.type === mission.zone_type);
@@ -1627,7 +1717,7 @@ export function checkWorldThreats() {
 
   // Max 2 active threats at once
   const activeCount = state.world.active_threats.filter(t => !t.contained).length;
-  if (activeCount < 2 && Math.random() < 0.4) {
+  if (activeCount < 2 && rand() < 0.4) {
     // Spawn a new threat
     const activeIds = state.world.active_threats.map(t => t.id);
     const available = WORLD_THREATS.filter(t => !activeIds.includes(t.id));
@@ -1703,7 +1793,7 @@ function checkThreatContainment(vessel) {
     if (vessel.location === threat.zone && vessel.mission.phase === 'CORE') {
       // Chance to contain based on danger level: danger 2=60%, 3=40%, 4=25%
       const containChance = threat.danger <= 2 ? 0.6 : threat.danger === 3 ? 0.4 : 0.25;
-      if (Math.random() < containChance) {
+      if (rand() < containChance) {
         threat.contained = true;
 
         // Apply containment rewards
@@ -1755,7 +1845,7 @@ function satCommandFails() {
   if (sat === 0) return true;
   // SAT 1: 50% failure, SAT 2: 30% failure
   const failChance = sat === 1 ? 0.5 : 0.3;
-  return Math.random() < failChance;
+  return rand() < failChance;
 }
 
 // Natural SAT decay — called from main.js on a timer

@@ -349,7 +349,13 @@ export function createVesselColumn(vessel) {
   return col;
 }
 
-function highlightLogText(text) {
+export function highlightLogText(text) {
+  // Quoted speech (culture voice) FIRST, on raw text — otherwise these regexes would match
+  // the double-quotes inside the class="hl-*" attributes added by the replacements below,
+  // mangling the markup (the leaked `hl-tag">` bug).
+  text = text.replace(/'([^']+)'/g, '\'<span class="hl-speech">$1</span>\'');
+  text = text.replace(/"([^"]+)"/g, '"<span class="hl-speech">$1</span>"');
+
   // Tags like [LOOT], [MESH], [THREAT], [ARC], [OPERATOR BOOST], etc.
   text = text.replace(/\[([A-Z][A-Z /]+)\]/g, '<span class="hl-tag">[$1]</span>');
 
@@ -361,10 +367,6 @@ function highlightLogText(text) {
 
   // Items after "Found:" up to the next period
   text = text.replace(/Found: ([^.]+)\./g, 'Found: <span class="hl-item">$1</span>.');
-
-  // Quoted speech (culture voice)
-  text = text.replace(/'([^']+)'/g, '\'<span class="hl-speech">$1</span>\'');
-  text = text.replace(/"([^"]+)"/g, '"<span class="hl-speech">$1</span>"');
 
   // Confidence percentages
   text = text.replace(/Confidence: (\d+)%/g, 'Confidence: <span class="hl-stat">$1%</span>');
@@ -404,6 +406,7 @@ function appendLogEntryDOM(container, entry) {
   if (entry.isEvent) cls += ' event-entry glitch-entry';
   if (entry.isDmg) cls += ' dmg-entry';
   if (entry.outcome) cls += ` outcome-${entry.outcome}`;  // crit/success/partial/miss tint
+  if (entry.microstory) cls += ' microstory-entry';        // sifted pattern (§7)
   div.className = cls;
   // Position/effect badge so the operator can read the BitD roll at a glance (§8).
   const badge = entry.outcome
