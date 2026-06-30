@@ -1,49 +1,49 @@
 #!/usr/bin/env node
-// Remove duplicate template strings from data/index.js arrays.
-// Normalizes whitespace before comparing. Preserves first occurrence.
+// Remove duplicate template strings from the split data/ content files.
+// Normalizes whitespace before comparing; preserves first occurrence; resets at array
+// boundaries so identical lines in different arrays are kept. (Content now lives in
+// data/<theme>.js, not the re-export-only index.js — see the restructure.)
 
-import { readFileSync, writeFileSync } from 'fs';
+import { readFileSync, writeFileSync, readdirSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const dataPath = join(__dirname, '..', 'data', 'index.js');
+const dataDir = join(__dirname, '..', 'data');
 
-const src = readFileSync(dataPath, 'utf8');
-const lines = src.split('\n');
+// Skip files with no prose template arrays (avoids touching the aggregator / pure-rules / registry).
+const SKIP = new Set(['index.js', 'rules.js', 'registry.js']);
+const files = readdirSync(dataDir).filter(f => f.endsWith('.js') && !SKIP.has(f));
 
-const out = [];
-const seen = new Set();
-let removed = 0;
+let total = 0;
+for (const file of files) {
+  const path = join(dataDir, file);
+  const lines = readFileSync(path, 'utf8').split('\n');
+  const out = [];
+  const seen = new Set();
+  let removed = 0;
 
-for (let i = 0; i < lines.length; i++) {
-  const line = lines[i];
-  const trimmed = line.trim();
-
-  // Reset seen set at array boundaries (lines starting with ] or containing key: [)
-  if (/^\s*\]/.test(line) || /^\s*\w+:\s*\[/.test(line)) {
-    seen.clear();
-    out.push(line);
-    continue;
-  }
-
-  // Check if this is a template string line (starts with ' or ")
-  if (/^\s*['"]/.test(line)) {
-    const normalized = trimmed.replace(/\s+/g, ' ');
-    if (seen.has(normalized)) {
-      removed++;
-      // Also remove trailing comma from previous line if needed
+  for (const line of lines) {
+    // Reset at array boundaries (a closing ] or a `key: [` opener).
+    if (/^\s*\]/.test(line) || /^\s*[\w'"]+:\s*\[/.test(line)) {
+      seen.clear();
+      out.push(line);
       continue;
     }
-    seen.add(normalized);
+    // A single-quoted/double-quoted template-string line.
+    if (/^\s*['"]/.test(line)) {
+      const normalized = line.trim().replace(/\s+/g, ' ');
+      if (seen.has(normalized)) { removed++; continue; }
+      seen.add(normalized);
+    }
+    out.push(line);
   }
 
-  out.push(line);
+  if (removed > 0) {
+    writeFileSync(path, out.join('\n'));
+    console.log(`  ${file}: removed ${removed}`);
+    total += removed;
+  }
 }
 
-if (removed > 0) {
-  writeFileSync(dataPath, out.join('\n'));
-  console.log(`Removed ${removed} duplicate templates from data/index.js`);
-} else {
-  console.log('No duplicates found.');
-}
+console.log(total > 0 ? `Removed ${total} duplicate templates across data/.` : 'No duplicates found.');
