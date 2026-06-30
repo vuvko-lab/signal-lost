@@ -147,7 +147,51 @@ export function createWorld(operatorId) {
 
   initStore();  // stand up the DataScript fact store (history substrate, §7.1)
 
+  // Faction clocks (§5.3): one long-term clock per culture, seeded from its desire. These
+  // never "fail" the player — filling one *reshapes* the world (a culture surges).
+  state.world.faction_clocks = {};
+  for (const c of CULTURE_KEYS) {
+    state.world.faction_clocks[c] = createClock({
+      name: FACTION_DESIRES[c]?.desire || `${c} agenda`,
+      kind: 'faction', size: 8, owner: c,
+    });
+  }
+
   return state;
+}
+
+// Advance a culture's faction clock; on completion the world reshapes and the clock resets
+// to keep advancing (faction clocks are perpetual, never a fail state — §12 reshape-only).
+function tickFactionClock(culture, delta = 1) {
+  if (!state?.world?.faction_clocks) return;
+  const clock = state.world.faction_clocks[culture];
+  if (!clock) return;
+  clock.filled += delta;
+  if (clock.filled >= clock.size) {
+    clock.filled = 0;  // perpetual: reset and continue
+    reshapeWorldForFaction(culture, clock);
+  }
+}
+
+// A culture achieves its desire → reshape the world (new surge of priority missions + a
+// zone shifts under its control). Announced as a global event, never a loss condition.
+function reshapeWorldForFaction(culture, clock) {
+  state.world.faction_surge = { culture, until_tick: state.tick_count + 40 };
+  // Shift one zone under this culture's control (cosmetic/strategic flavor).
+  const zone = pick(state.world.zones);
+  if (zone) zone.controlled_by = culture;
+  const name = CULTURES[culture]?.name || culture;
+  const entry = {
+    time: formatTime(Date.now()),
+    text: `[FACTION] ${name} agenda advanced: "${clock.name}". ${zone ? `${zone.label} falls under ${name} control. ` : ''}Their missions surge across the mesh.`,
+    phase: 'IDLE',
+    isEvent: true,
+  };
+  // Broadcast to all vessels of that culture (and the operator feed via onGlobalEvent).
+  for (const v of state.vessels) {
+    if (v.culture === culture) { v.log.push(entry); if (onLogEntry) onLogEntry(v.id, entry); }
+  }
+  if (onGlobalEvent) onGlobalEvent({ name: `${name} Surge`, desc: clock.name, faction: culture });
 }
 
 function generateOperatorId() {
@@ -1283,10 +1327,14 @@ function maybeSurfaceMicrostory(vessel) {
   const cultureCounts = {};
   for (const v of state.vessels) cultureCounts[v.culture] = (cultureCounts[v.culture] || 0) + 1;
   const nameOf = (id) => state.vessels.find(v => v.id === id)?.designation || id;
+  const cultureClockFill = {};
+  for (const [c, clk] of Object.entries(state.world.faction_clocks || {})) {
+    cultureClockFill[c] = clk.size ? clk.filled / clk.size : 0;
+  }
 
   const live = buildLiveSiftContext();
   const matches = [
-    ...sift({ focusVesselId: vessel.id, cultureCounts, nameOf }),
+    ...sift({ focusVesselId: vessel.id, cultureCounts, cultureClockFill, nameOf }),
     ...incrementalSift({ cultureCounts, nameOf, live }),
   ];
   if (!matches.length) return;
@@ -1387,6 +1435,8 @@ function advancePhase(vessel) {
     // Fresh mission → fresh clocks (§5: one goal clock per arc)
     vessel.mission.goal_clock = null;
     vessel.mission.danger_clocks = {};
+    // A completed mission advances this vessel's culture toward its faction desire (§5.3).
+    tickFactionClock(vessel.culture, 1);
   }
 
   vessel.mission.phase = nextPhase;
@@ -1507,10 +1557,13 @@ function advancePhase(vessel) {
       }
     }
 
-    // 4. Faction priority mission — 40% chance
+    // 4. Faction priority mission — 40% chance, surging to 75% while this culture's faction
+    //    clock has recently filled (§5.3 reshape: a surge of priority missions).
     if (!assigned) {
       const factionData = FACTION_DESIRES[vessel.culture];
-      if (factionData && rand() < 0.4) {
+      const surge = state.world.faction_surge;
+      const chance = (surge && surge.culture === vessel.culture && state.tick_count < surge.until_tick) ? 0.75 : 0.4;
+      if (factionData && rand() < chance) {
         const mission = pick(factionData.priority_missions);
         vessel.mission.faction_mission = mission;
         const matchingZones = state.world.zones.filter(z => z.type === mission.zone_type);
@@ -1550,6 +1603,13 @@ export function checkGlobalEvent() {
   state.global_events.current_event = phenomenon.id;
   state.global_events.history.push(phenomenon.id);
   if (state.global_events.history.length > 5) state.global_events.history.shift();
+
+  // Global phenomena nudge a faction agenda forward too (§5.3) — the world keeps moving
+  // even when no mission completes. Pick the culture with the most vessels (it benefits most).
+  const counts = {};
+  for (const v of state.vessels) counts[v.culture] = (counts[v.culture] || 0) + 1;
+  const lead = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  if (lead) tickFactionClock(lead[0], 1);
 
   // Apply effects to all vessels
   for (const vessel of state.vessels) {

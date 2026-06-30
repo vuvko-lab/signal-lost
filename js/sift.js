@@ -79,6 +79,7 @@ export function sift(opts = {}) {
     db: db(), q: (qs, ...p) => ds.q(qs, db(), ...p), query, getCharge, hasGrudge,
     focusVesselId: opts.focusVesselId || null,
     cultureCounts: opts.cultureCounts || {},
+    cultureClockFill: opts.cultureClockFill || {},  // faction-clock fill ratio per culture
     nameOf: opts.nameOf || ((x) => x),   // resolve a vessel id → designation for narration
   };
   return runPatternSet(PATTERNS, ctx, 'retrospective');

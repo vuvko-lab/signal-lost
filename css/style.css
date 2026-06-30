@@ -455,6 +455,23 @@ html, body {
 .clock-danger .clock-seg.filled { background: var(--red); box-shadow: 0 0 4px var(--red); }
 .clock-idle { color: var(--text-dim); font-size: var(--fs-base); font-family: var(--font-ui); }
 
+/* Faction agenda clocks strip (world-level, §5.3) */
+#faction-clocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.25);
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);
+}
+#faction-clocks:empty { display: none; }
+.faction-clock { display: flex; align-items: center; gap: 5px; }
+.faction-clock-name { color: var(--text-dim); letter-spacing: 0.5px; }
+.faction-clock .clock-seg { width: 7px; height: 7px; border-color: var(--green-dark); }
+.faction-clock .clock-seg.filled { background: var(--green-dim); box-shadow: 0 0 3px var(--glow); }
+
 /* === Outcome badge + tint on resolved log entries (§8) === */
 .outcome-badge {
   font-family: var(--font-ui);

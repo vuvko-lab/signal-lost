@@ -457,6 +457,22 @@ function clockDial(clock, kind) {
     + `</div>`;
 }
 
+// Render the world's faction agenda clocks (§5.3) as compact culture-colored dials.
+export function updateFactionClocks() {
+  const el = document.getElementById('faction-clocks');
+  if (!el) return;
+  const state = getState();
+  const clocks = state?.world?.faction_clocks;
+  if (!clocks) { el.innerHTML = ''; return; }
+  el.innerHTML = Object.entries(clocks).map(([culture, c]) => {
+    const segs = Array.from({ length: c.size }, (_, i) =>
+      `<span class="clock-seg${i < c.filled ? ' filled' : ''}"></span>`).join('');
+    const name = (CULTURES[culture]?.name || culture).slice(0, 4).toUpperCase();
+    return `<div class="faction-clock culture-${culture}" title="${escAttr(c.name)} — ${c.filled}/${c.size}">`
+      + `<span class="faction-clock-name">${name}</span><span class="clock-segs">${segs}</span></div>`;
+  }).join('');
+}
+
 export function updateClocks(vesselId) {
   const vessel = getVessel(vesselId);
   if (!vessel) return;

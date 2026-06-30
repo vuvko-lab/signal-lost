@@ -13,6 +13,7 @@ import {
   getSelectedVesselId, setupTooltips, updateObjective,
   addVesselTab, switchToVesselTab, setupMobileResize,
   updateDarkMode, removeVesselColumn, removeVesselTab,
+  updateFactionClocks,
   gameAlert, gameConfirm, gamePrompt,
   updateBootLoadProgress, finishBootLoading, continueBootAfterLoad,
 } from './ui.js';
@@ -86,11 +87,13 @@ setCallbacks({
     updateStats(vesselId);
     updateSatelliteHealth();
     updateDarkMode();
+    updateFactionClocks();
   },
   onEvent: (phenomenon) => {
     showGlobalEvent(phenomenon);
     updateSatelliteHealth();
     updateDarkMode();
+    updateFactionClocks();
     // Update all vessel phases/stats in UI
     const state = getState();
     for (const v of state.vessels) {
