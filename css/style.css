@@ -472,6 +472,12 @@ html, body {
 .faction-clock .clock-seg { width: 7px; height: 7px; border-color: var(--green-dark); }
 .faction-clock .clock-seg.filled { background: var(--green-dim); box-shadow: 0 0 3px var(--glow); }
 
+/* Mesh connectivity badge (§13) — partitions as the satellite backbone degrades */
+.mesh-status { font-size: 0.85em; margin-left: 6px; font-family: var(--font-ui); }
+.mesh-linked { color: var(--green); }
+.mesh-regional { color: var(--amber); }
+.mesh-isolated { color: var(--red); }
+
 /* === Outcome badge + tint on resolved log entries (§8) === */
 .outcome-badge {
   font-family: var(--font-ui);

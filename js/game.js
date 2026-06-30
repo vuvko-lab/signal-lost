@@ -21,6 +21,7 @@ import {
 } from './clocks.js';
 import { initStore, transact } from './store.js';
 import { addImpression, bumpRelationship, getCharge, sift, incrementalSift, selectUnexpected } from './sift.js';
+import { physicallyReachable, meshReachable, meshAccess, commitEdge } from './world.js';
 
 const SAVE_KEY = 'signal_lost_save';
 
@@ -316,7 +317,7 @@ function buildAgent() {
     // Thin mind/body shape (redesign §14 — heavy egocast/coherence mechanics deferred to M5).
     // Fields are cheap now so the Vessel doesn't need a wide refactor once sifting hardens.
     coherence: 10,           // mind durability (unused until M5; persists across bodies)
-    body_node: null,         // PhysicalGraph node (world topology lands in M4)
+    body_node: zone.label,   // PhysicalGraph node the body occupies (§13.2)
     exposure_carry: 0,       // BitD "worse position" carryover (§4.5)
     open_partial_matches: [], // incremental sifting partial-match pool (M3)
     mission: {
@@ -792,27 +793,34 @@ function checkInteraction(vessel) {
   const others = state.vessels.filter(v => v.id !== vessel.id);
   if (others.length === 0) return;
 
-  // Build weighted candidate list
+  // Build weighted candidate list, gated by the two graphs (§13.3): physical encounters
+  // (location) need physical co-presence; mesh interactions (faction/relay) need mesh
+  // reachability; distress is HEARD over the mesh (or in physical earshot) but can only be
+  // ANSWERED by a physically-reachable rescuer — that gap is the charged situation.
+  const w = state.world;
   const candidates = [];
   for (const other of others) {
-    // Distress — other vessel is critically low HP (priority)
-    if (other.integrity <= 3) {
-      candidates.push({ other, type: 'distress', weight: 3 });
+    const physical = physicallyReachable(w, vessel.location, other.location);
+    const mesh = meshReachable(w, vessel, other);
+
+    // Distress — heard over the mesh or in physical earshot. Reachability decides aid later.
+    if (other.integrity <= 3 && (mesh || physical)) {
+      candidates.push({ other, type: 'distress', weight: 3, canHelp: physical });
     }
-    // Both on relay missions
-    if (vessel.mission.relay_mission && other.mission.relay_mission) {
+    // Both on relay missions — coordinated over the mesh.
+    if (vessel.mission.relay_mission && other.mission.relay_mission && mesh) {
       candidates.push({ other, type: 'relay', weight: 2 });
     }
-    // Same faction — mesh communication (requires SAT > 0)
-    if (vessel.culture === other.culture && state.world.satellite_health > 0) {
+    // Same faction — mesh communication.
+    if (vessel.culture === other.culture && mesh) {
       candidates.push({ other, type: 'faction', weight: 2 });
     }
-    // Same location — physical encounter
-    if (vessel.location === other.location) {
+    // Same location — physical encounter.
+    if (vessel.location === other.location && physical) {
       candidates.push({ other, type: 'location', weight: 3 });
     }
-    // Same directive
-    if (vessel.directive === other.directive) {
+    // Same directive — coordinated over the mesh.
+    if (vessel.directive === other.directive && mesh) {
       candidates.push({ other, type: 'directive', weight: 1 });
     }
   }
@@ -848,10 +856,21 @@ function checkInteraction(vessel) {
   const grudge = getCharge(vessel.id, other.id) < 0;
 
   let text;
-  if (chosen.type === 'distress') {
-    // The responder chooses to aid or refuse (culture stands in for the choice). The
-    // distressed vessel forms an impression of the responder — trust if aided, a grudge
-    // if abandoned. THIS is the "humiliating failed rescue → grudge → later revenge" loop.
+  if (chosen.type === 'distress' && chosen.canHelp === false) {
+    // HEARD over the mesh, but no physical route to reach the body (§13.3). The would-be
+    // rescuer cannot act regardless of intent — the gap itself is the charged situation, and
+    // is recorded as an unanswered call for the sifter, NOT as a betrayal (no grudge).
+    transact([{
+      ':db/id': -1, kind: 'event', type: 'unanswered_call', t: evT,
+      actor: vessel.id, target: other.id,
+      phase: vessel.mission.phase, culture: vessel.culture, zone: vessel.location || '',
+    }]);
+    text = `Mesh distress from ${other.designation} — signal clear, but there is no route to reach them. Cannot respond. Logging position.`;
+    pushInteractionLog(other, `${other.designation} broadcasts into the dark. ${vessel.designation} hears, and cannot come.`, time);
+  } else if (chosen.type === 'distress') {
+    // Physically reachable: the responder chooses to aid or refuse (culture stands in for the
+    // choice). The distressed vessel forms an impression — trust if aided, a grudge if
+    // abandoned. THIS is the "humiliating failed rescue → grudge → later revenge" loop.
     const aids = decidesToAid(vessel, other);
     addImpression(other.id, vessel.id, aids ? +2 : -3, evT, 'rescuer');
     text = aids
@@ -1307,25 +1326,21 @@ export function tick(vessel) {
     }
   }
 
-  // Update location during TRAVERSE
+  // Update location during TRAVERSE — the BODY moves along the PhysicalGraph (§13.3). Record
+  // the traversed route as a committed (immutable) edge so reachability stays coherent (§13.5).
   if (vessel.mission.phase === 'TRAVERSE') {
+    const from = vessel.location;
+    let newZone;
     if (vessel.mission.relay_mission) {
-      // Route toward relay/launch zones
       const relayZones = state.world.zones.filter(z => z.type === 'orbital' || z.type === 'launch');
-      if (relayZones.length > 0) {
-        const target = pick(relayZones);
-        vessel.location = target.label;
-        vessel.locationData = target;
-      } else {
-        const newZone = pickContestableZone(vessel, state.world.zones);
-        vessel.location = newZone.label;
-        vessel.locationData = newZone;
-      }
+      newZone = relayZones.length > 0 ? pick(relayZones) : pickContestableZone(vessel, state.world.zones);
     } else {
-      const newZone = pickContestableZone(vessel, state.world.zones);
-      vessel.location = newZone.label;
-      vessel.locationData = newZone;
+      newZone = pickContestableZone(vessel, state.world.zones);
     }
+    vessel.location = newZone.label;
+    vessel.locationData = newZone;
+    vessel.body_node = newZone.label;
+    if (from && from !== newZone.label) commitEdge(state.world, from, newZone.label);
   }
 
   // Apply arc modifier effects

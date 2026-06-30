@@ -264,7 +264,7 @@ export function createVesselColumn(vessel) {
         </div>
       </div>
     </div>
-    <div class="vessel-location">LOC: ${vessel.location}</div>
+    <div class="vessel-location">LOC: ${vessel.location} <span class="mesh-status">${meshStatusHTML()}</span></div>
     <div class="vessel-objective" id="obj-${vessel.id}">
       <span class="obj-label">OBJECTIVE</span>
       ${objective}
@@ -437,6 +437,19 @@ export function appendLogEntry(vesselId, entry) {
 // Render the goal vs danger clocks as segmented dials (redesign §5 — the mission is a
 // race between objective and doom; surface both). The active phase's danger clock is shown
 // alongside the single goal clock for the arc.
+// Mesh connectivity badge (§13): reflects the satellite backbone state — the partition the
+// operator sees degrade as satellites die. LINKED (global) → REGIONAL (partitioned) → ISOLATED.
+function meshStatusHTML() {
+  const sat = getState()?.world?.satellite_health ?? 0;
+  if (sat <= 0) return '<span class="mesh-isolated">⊘ MESH DARK</span>';
+  if (sat < 4) return '<span class="mesh-regional">◐ MESH REGIONAL</span>';
+  return '<span class="mesh-linked">◉ MESH LINKED</span>';
+}
+
+export function updateMeshStatus() {
+  for (const el of document.querySelectorAll('.mesh-status')) el.innerHTML = meshStatusHTML();
+}
+
 export function renderClocksHTML(vessel) {
   const m = vessel.mission;
   const dials = [];
@@ -568,6 +581,9 @@ export function updateSatelliteHealth() {
   const healthEl = document.getElementById('sat-health');
   const statusEl = document.getElementById('sat-status');
   healthEl.textContent = sat;
+
+  // Mesh connectivity badges follow the backbone (§13) — they partition as satellites die.
+  updateMeshStatus();
 
   // Update signal bar icon to match current SAT level
   const iconEl = statusEl.querySelector('.icon');
