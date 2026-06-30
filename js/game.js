@@ -20,7 +20,7 @@ import {
   goalClockSize, dangerClockSize, dangerFill,
 } from './clocks.js';
 import { initStore, transact } from './store.js';
-import { addImpression, bumpRelationship, getCharge, sift } from './sift.js';
+import { addImpression, bumpRelationship, getCharge, sift, incrementalSift, selectUnexpected } from './sift.js';
 
 const SAVE_KEY = 'signal_lost_save';
 
@@ -1254,39 +1254,88 @@ export function tick(vessel) {
   return entry;
 }
 
-// Run the sifter and surface at most one recognized microstory (don't dump — §7.3). A
-// per-pattern cooldown prevents the same story from repeating every tick.
+// Build the live context the foreshadow (incremental) detectors need: vessels whose danger
+// clock is one tick from full, and grudge-carrying vessels now sharing a location (§7.3).
+function buildLiveSiftContext() {
+  const nearDoom = [];
+  const coLocated = [];
+  for (const v of state.vessels) {
+    const dc = v.mission.danger_clocks?.[v.mission.phase];
+    if (dc && dc.size - dc.filled === 1) nearDoom.push({ actor: v.id, clock: dc.name });
+  }
+  for (const a of state.vessels) {
+    for (const b of state.vessels) {
+      if (a.id !== b.id && a.location && a.location === b.location) {
+        coLocated.push({ a: a.id, b: b.id });
+      }
+    }
+  }
+  return { nearDoom, coLocated };
+}
+
+// Run the sifter (retrospective + foreshadow) and surface at most one story — the least
+// expected one (§7.3 "Select the Unexpected"). A per-pattern cooldown + decaying recent-count
+// keep any single pattern from dominating the feed.
 function maybeSurfaceMicrostory(vessel) {
   if (!state || state.vessels.length === 0) return;
-  if (rand() > 0.15) return;  // throttle sifting cost + narrative spam
+  if (rand() > 0.18) return;  // throttle sifting cost + narrative spam
 
   const cultureCounts = {};
   for (const v of state.vessels) cultureCounts[v.culture] = (cultureCounts[v.culture] || 0) + 1;
   const nameOf = (id) => state.vessels.find(v => v.id === id)?.designation || id;
 
-  const matches = sift({ focusVesselId: vessel.id, cultureCounts, nameOf });
+  const live = buildLiveSiftContext();
+  const matches = [
+    ...sift({ focusVesselId: vessel.id, cultureCounts, nameOf }),
+    ...incrementalSift({ cultureCounts, nameOf, live }),
+  ];
   if (!matches.length) return;
 
-  // Rank by surprise (M3 adds full "Select the Unexpected"); prefer rarer stories.
-  matches.sort((a, b) => (b.surprise || 1) - (a.surprise || 1));
   if (!state.surfaced) state.surfaced = {};
+  if (!state.surprise_counts) state.surprise_counts = {};
 
-  for (const m of matches) {
+  // Drop matches still under cooldown, then pick the least-expected of the rest.
+  const fresh = matches.filter(m => {
     const key = `${m.pattern}:${m.actor || ''}:${m.target || ''}`;
-    if (state.tick_count - (state.surfaced[key] || -999) < 25) continue;  // cooldown
-    state.surfaced[key] = state.tick_count;
-    const host = state.vessels.find(v => v.id === m.actor) || vessel;
-    const entry = {
-      time: formatTime(Date.now()),
-      text: m.text,
-      phase: host.mission.phase,
-      isEvent: true,
-      microstory: m.pattern,
-    };
-    host.log.push(entry);
-    if (host.log.length > 100) host.log.shift();
-    if (onLogEntry) onLogEntry(host.id, entry);
-    return;  // one per tick
+    return state.tick_count - (state.surfaced[key] || -999) >= 25;
+  });
+  const chosen = selectUnexpected(fresh, state.surprise_counts);
+  if (!chosen) return;
+
+  const key = `${chosen.pattern}:${chosen.actor || ''}:${chosen.target || ''}`;
+  state.surfaced[key] = state.tick_count;
+  // Decay all recent counts a touch, then bump the chosen pattern (rarer ⇒ surfaces sooner again).
+  for (const k of Object.keys(state.surprise_counts)) state.surprise_counts[k] *= 0.9;
+  state.surprise_counts[chosen.pattern] = (state.surprise_counts[chosen.pattern] || 0) + 1;
+
+  // Act on any spawn the pattern requested (faction/mission/bias reshaping).
+  applyMicrostorySpawn(chosen);
+
+  const host = state.vessels.find(v => v.id === chosen.actor) || vessel;
+  const entry = {
+    time: formatTime(Date.now()),
+    text: chosen.text,
+    phase: host.mission.phase,
+    isEvent: true,
+    microstory: chosen.pattern,
+    foreshadow: chosen.kind === 'foreshadow',
+  };
+  host.log.push(entry);
+  if (host.log.length > 100) host.log.shift();
+  if (onLogEntry) onLogEntry(host.id, entry);
+}
+
+// React to a sifted pattern's on_match spawn (§7.2): bias a vessel desperate, hint a mission.
+function applyMicrostorySpawn(match) {
+  const spawn = match.spawn;
+  if (!spawn) return;
+  if (spawn.kind === 'bias_desperate') {
+    for (const v of state.vessels) {
+      if (v.culture === spawn.culture) v.exposure_carry = (v.exposure_carry || 0) + 2;
+    }
+  } else if (spawn.kind === 'mission_hint' && spawn.vessel) {
+    const v = state.vessels.find(x => x.id === spawn.vessel);
+    if (v) v.mission.repair_hint = spawn.reason;
   }
 }
 

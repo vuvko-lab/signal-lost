@@ -11,7 +11,7 @@
 //   impression   { kind:'impression', source, target, value, cause_event_id }
 
 import { db, transact, query, ds } from './store.js';
-import { PATTERNS } from './patterns.js';
+import { PATTERNS, FORESHADOWS } from './patterns.js';
 
 // --- relationships & impressions (§6.2) -------------------------------------
 
@@ -81,13 +81,30 @@ export function sift(opts = {}) {
     cultureCounts: opts.cultureCounts || {},
     nameOf: opts.nameOf || ((x) => x),   // resolve a vessel id → designation for narration
   };
+  return runPatternSet(PATTERNS, ctx, 'retrospective');
+}
+
+// Incremental sifting (§7.3): run the foreshadow detectors over the store + live context
+// (clocks, co-location). opts adds `live: { nearDoom, coLocated }`.
+export function incrementalSift(opts = {}) {
+  const ctx = {
+    db: db(), q: (qs, ...p) => ds.q(qs, db(), ...p), query, getCharge, hasGrudge,
+    cultureCounts: opts.cultureCounts || {},
+    nameOf: opts.nameOf || ((x) => x),
+    live: opts.live || {},
+  };
+  return runPatternSet(FORESHADOWS, ctx, 'foreshadow');
+}
+
+function runPatternSet(set, ctx, kind) {
   const matches = [];
-  for (const pattern of PATTERNS) {
+  for (const pattern of set) {
     try {
       const found = pattern.detect(ctx) || [];
       for (const m of found) {
         matches.push({
           pattern: pattern.id,
+          kind,
           actor: m.actor || null,
           target: m.target || null,
           text: pattern.microstory(m, ctx),
@@ -98,6 +115,20 @@ export function sift(opts = {}) {
     } catch (_) { /* a pattern failing must not break the tick */ }
   }
   return matches;
+}
+
+// Surprise ranking (§7.3 "Select the Unexpected"): pick the least-expected match, where
+// "expected" grows with how often that pattern has fired recently. `recentCounts` maps
+// pattern id → times surfaced lately. Returns the chosen match (or null).
+export function selectUnexpected(matches, recentCounts = {}) {
+  if (!matches.length) return null;
+  let best = null, bestScore = -Infinity;
+  for (const m of matches) {
+    const seen = recentCounts[m.pattern] || 0;
+    const score = (m.surprise || 1) / (1 + seen);   // rarer + less-seen ⇒ higher
+    if (score > bestScore) { bestScore = score; best = m; }
+  }
+  return best;
 }
 
 // Helper for game.js: count current vessels of a culture (used by "Last of a culture").
