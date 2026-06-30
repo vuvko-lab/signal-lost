@@ -8,20 +8,35 @@ Signal Lost — a zero-player RPG (like Godville) set in a post-human world. AI-
 
 ## Development
 
-**No build step.** Vanilla HTML/CSS/JS with ES modules loaded directly by the browser.
+**Build step (esbuild).** As of the BitD/sift redesign the game bundles `js/main.js` (plus the
+vendored `datascript` fact store) into `dist/bundle.js`, which `index.html` loads. Source is still
+vanilla ES modules — esbuild only bundles, there is no transpile.
 
 ```bash
-# Serve locally (any static server works, ES modules require HTTP)
-python3 -m http.server 8000
-# or
-npx serve .
+npm install            # one-time: esbuild + datascript
 
-# Open in browser
-open http://localhost:8000
+npm run dev            # esbuild watch + serve at http://localhost:8000
+npm run build          # emit dist/bundle.js (required before opening index.html directly)
+npm test               # node --test — unit tests in test/
 
-# Ship to itch.io as HTML5 zip
-zip -r signal-lost.zip index.html css/ js/ assets/ -x "assets/_unused/*"
+# Ship to itch.io as HTML5 zip (build first!)
+npm run build
+zip -r signal-lost.zip index.html css/ dist/ assets/ -x "assets/_unused/*"
 ```
+
+**Testing.** Committed unit tests live in `test/` and run on Node's built-in runner (`node --test`,
+zero extra deps). Resolution/sifting are made deterministic via the seedable RNG in `js/data.js`
+(`setSeed(n)` / `rand()`); seed before asserting outcomes. The legacy `tests/` dir (gitignored)
+holds the headless `simulate.mjs` scratch harness used by the LLM pipeline.
+
+**Headless simulation** (test game logic without a browser — fast-forwards the loop with no player input). Used directly by the LLM pipeline below to generate transcripts:
+
+```bash
+node tests/simulate.mjs --trials 5 --hours 8 --vessels 20
+node tests/generate-sample-logs.mjs    # Produce sample log transcripts
+```
+
+It mocks `Date.now`/`localStorage` and imports `game.js`/`data.js` directly, so it exercises the real `tick()`/phase machine. When changing tick timing, phase logic, or templates, run this to sanity-check before opening a browser.
 
 **LLM-as-judge pipeline** (offline template quality assurance, requires DeepInfra API key):
 

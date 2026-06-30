@@ -7,6 +7,10 @@ Thumbs.db
 *.swp
 *.swo
 
+# Node / build
+node_modules/
+dist/
+
 # Secrets
 .env
 
@@ -18,6 +22,7 @@ tests/
 
 # Build artifact
 signal-lost.zip
+signal-lost_*.zip
 
 # Tool intermediates
 tools/cover/frame_*.png

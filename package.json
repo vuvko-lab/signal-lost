@@ -1,0 +1,22 @@
+{
+  "name": "signal-lost",
+  "version": "1.2.2",
+  "description": "Signal Lost — a zero-player RPG set in a post-human world.",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild js/main.js --bundle --outfile=dist/bundle.js --format=iife --sourcemap",
+    "dev": "esbuild js/main.js --bundle --outfile=dist/bundle.js --format=iife --sourcemap --watch --servedir=. --serve=8000",
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vuvko-lab/signal-lost.git"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.28.1"
+  },
+  "dependencies": {
+    "datascript": "^1.7.8"
+  }
+}
