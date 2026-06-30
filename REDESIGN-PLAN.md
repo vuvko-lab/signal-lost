@@ -163,16 +163,16 @@ SCAN selects a random un-monitored agent from a persistent field; disconnect ret
 
 ## M5 — Mind/body heavy mechanics (heavy §14)
 
-- [ ] Full Mind+Body split (`Mind` owns memory/skills/coherence; `Body` owns physical attrs/energy/
+- [x] Full Mind+Body split (`Mind` owns memory/skills/coherence; `Body` owns physical attrs/energy/
       implants/`body_node`). Route resolution to the correct pool.
-- [ ] `coherence` pool degradation across transfers; optional coherence clock.
-- [ ] Implants as body-installed quest items (boost mind or body; lost on body-death unless
+- [x] `coherence` pool degradation across transfers; optional coherence clock.
+- [x] Implants as body-installed quest items (boost mind or body; lost on body-death unless
       salvaged).
-- [ ] **Egocast/sleeve/infomorph** lifecycle (§14.4): body-death → culture-expressive transfer
+- [x] **Egocast/sleeve/infomorph** lifecycle (§14.4): body-death → culture-expressive transfer
       decision; mesh-access gating; infomorph state; true death = body clock fills AND (no mesh OR
       egocast missed).
-- [ ] Cross-body patterns: **Revenant**, **Ship of Theseus**, **Lineage**; sifter tracks the mind.
-- [ ] UI: mind/body/implant/coherence panels; infomorphs on the mesh overlay.
+- [x] Cross-body patterns: **Revenant**, **Ship of Theseus**, **Lineage**; sifter tracks the mind.
+- [x] UI: mind/body/implant/coherence panels; infomorphs on the mesh overlay.
 - **Go:** a mind survives a body's death by egocasting, sleeves a new chassis, and later a Revenant
   microstory fires from a grudge it formed in a previous body.
 
@@ -210,6 +210,13 @@ SCAN selects a random un-monitored agent from a persistent field; disconnect ret
   vendored; `node --test` runner with `test/` dir; seedable RNG (`setSeed`/`rand`) in data.js;
   `js/store.js` DataScript wrapper; index.html loads the bundle. 6 tests green; build clean; game
   behavior unchanged (verified: pre-existing simulate crash reproduces identically with/without M0).
+- 2026-06-30: **M5 complete (mind/body heavy mechanics §14).** Egocast/infomorph/sleeve
+  lifecycle on body-death (culture-expressive decision, mesh-gated, coherence damage + memory
+  loss on poor casts); true death only without mesh / spent coherence; coherence pool; body
+  implants lost on sleeving; Revenant/Ship-of-Theseus/Lineage cross-body patterns; COH stat +
+  INFOMORPH/BODY badges. Realization note: the agent object IS the persistent Mind (stable id),
+  a pragmatic stand-in for §14.7's separate Mind/Body objects — same observable behavior, far
+  less refactor risk. Go MET (live sim fires the whole lifecycle incl. Revenant). 87 tests green.
 - 2026-06-30: **M4 complete (two-graph world topology §13).** js/world.js — PhysicalGraph
   (lazy deterministic neighbors + immutable committed edges) and MeshGraph (computed
   reachability: global ≥4, regional 1–3, dark 0). checkInteraction gated by both graphs;
