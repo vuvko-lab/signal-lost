@@ -111,15 +111,36 @@ Introduce the build pipeline and vendor DataScript without changing game behavio
 
 ## M3 — Full engine (beta) — design §7.3, §5.3, §8, §4 culture trading
 
-- [ ] **Incremental sifting** (§7.3): open partial-match pool; foreshadow when one event from
+- [x] **Incremental sifting** (§7.3): open partial-match pool; foreshadow when one event from
       completion; **surprise ranking** ("Select the Unexpected"), surface one, don't dump.
-- [ ] **Faction clocks** (§5.3): one long-term clock per culture from `FACTION_DESIRES`; ticked by
+- [x] **Faction clocks** (§5.3): one long-term clock per culture from `FACTION_DESIRES`; ticked by
       mission completion + global phenomena; **reshape-only** (new priority missions / zone control).
-- [ ] **Pattern-attached templates** (§8) authored/pruned via `tools/` pipeline
-      (`template-tournament`, `llm-judge`, `narrative-judge`, `check-vars`, `dedup-templates`);
-      extend `check-vars.mjs` for the new tags.
-- [ ] **Culture-driven position/effect trading** (§4 stances fully wired).
-- **Go (§11 M3):** two runs of the **same seed** diverge into recognizably different sifted stories.
+- [ ] **Pattern-attached templates** (§8): multiple microstory templates per pattern, picked with
+      variety; extend `check-vars.mjs` for the new tags. (LLM tournament run needs a DeepInfra key —
+      wire the structure; the offline generation step is documented, not executed here.)
+- [ ] **Culture-driven position/effect trading** (§4 stances fully wired): a culture may trade
+      position for effect (push) or effect for position (play safe) before the roll.
+- **Go (§11 M3):** different seeds diverge into recognizably different sifted stories; the same seed
+  reproduces exactly (determinism via the seeded RNG).
+
+---
+
+## M3.5 — Agent field & operator connection (design correction §17)
+
+The operator must **connect to** autonomous agents already living in the world, not **spawn** them.
+SCAN selects a random un-monitored agent from a persistent field; disconnect returns it alive.
+(Foundational — lands before M4/M5, which build on the agent lifecycle.)
+
+- [ ] `state.world.field`: pre-seed a population of agents at world creation; replenish over time.
+- [ ] `connectFromField()`: move a random field agent into `state.vessels` (monitored) + schedule
+      its first tick; generate a fresh agent only if the field is empty. SCAN calls this, not
+      `createVessel`. Narration: "connection established," not "new signal / recruited."
+- [ ] Disconnect returns the agent to `state.field` **alive** (death still removes permanently).
+- [ ] Keep `createVessel()` working (tests/internal) as "add a monitored agent."
+- [ ] UI: SCAN copy reflects connecting to an existing agent; show field size if useful.
+- **Go:** SCAN connects to a pre-existing agent; disconnecting then re-scanning can surface the same
+  agent (it kept living in the field), and the field persists across save/load.
+- **Deferred:** background simulation of unwatched agents (dovetails with §13.4 lazy generation).
 
 ---
 

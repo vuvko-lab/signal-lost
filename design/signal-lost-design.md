@@ -513,3 +513,33 @@ The Forster row is the trap to internalize: US-PD-by-publication ≠ PD-everywhe
 - **Ceptre** — linear-logic forward-chaining with nondeterministic rule firing; Felt's transition function is inspired in part by it (Section 7.4). Martens, *Programming Interactive Worlds with Linear Logic*, CMU 2015 / AIIDE 2015.
 - **Blades in the Dark SRD** (CC-BY, John Harper) — position (`controlled/risky/desperate`), effect (`limited/standard/great`), the consequence ladder and "complication ticks a clock 1/2/3," resistance (`stress = 6 − highest die`), and clocks (4/6/8 segments; danger/racing/tug-of-war/linked/layered/faction; "make the clock about the obstacle, not the method"). Pages: `bladesinthedark.com/action-roll`, `/setting-position-effect`, `/progress-clocks`.
 - **Signal Lost** — current `skillCheck`, `PHASE_EFFECTS`, `checkInteraction`, `fillTemplate`, `PHASE_TEMPLATES`, `CULTURES`, `FACTION_DESIRES`, and the `{time,text,phase,isEvent}` log entry (Section 2). `github.com/vuvko-lab/signal-lost`.
+
+---
+
+## 17. Agent field & operator connection (addendum — design correction, 2026-06-30)
+
+**Correction (raised by the project owner; verified against code + this doc).** Sections 1–16
+inherited the code's model where the agent set *is* `state.vessels`, and the operator's **SCAN**
+action calls `createVessel()` — i.e., the player **spawns a new agent into existence**. That
+contradicts the zero-player frame: the operator is supposed to *watch a world that runs itself*,
+not author its inhabitants. Disconnecting also *deletes* the agent, which is worse — monitoring
+should not be life-or-death for the agent.
+
+**Resolution.** The world holds a **field of autonomous agents** that exist independently of whether
+the operator is watching. The operator **connects to** (tunes into) agents already in the field;
+**SCAN selects a random un-monitored agent** from the field rather than creating one. Disconnecting
+**returns the agent to the field alive** (it keeps existing, dormant); only death removes it.
+
+- `state.world.field` — the population of agents not currently monitored. Pre-seeded at world
+  creation and replenished over time so SCAN always has someone to connect to.
+- `state.vessels` — the **monitored** subset (the columns). Everything in Sections 1–16 operates on
+  monitored agents unchanged.
+- `connectFromField()` — move a random field agent into `state.vessels`, schedule its first tick.
+  Fall back to generating a fresh agent only if the field is empty.
+- `disconnect` — move the agent back to `state.field` (alive), not delete.
+- **Background life (deferred):** field agents are dormant (don't tick) for now; identity persists,
+  history resumes on connect. Full off-screen simulation is a later enhancement and dovetails with
+  §13's lazy-generation ethos (don't simulate the unwatched; generate backstory on connect).
+
+This lands as its own milestone **(M3.5)** before the heavy world topology (§13/M4), because it
+changes `createVessel`/agent-lifecycle semantics that M4/M5 build on.
