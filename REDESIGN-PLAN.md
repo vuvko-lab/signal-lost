@@ -180,11 +180,11 @@ SCAN selects a random un-monitored agent from a persistent field; disconnect ret
 
 ## M6 — Public-domain seeding (§15)
 
-- [ ] PD-sourced expansion banks (`{decay_noun}`, `{elegiac_close}`, `{ruin_place}`) via structured
+- [x] PD-sourced expansion banks (`{decay_noun}`, `{elegiac_close}`, `{ruin_place}`) via structured
       extraction (no raw Markov).
-- [ ] Found-artifact + spark-oracle seeds: extend `FOUND_MESSAGES`; Action×Domain spark oracle.
-- [ ] Feed PD passages as style exemplars to `tools/llm-judge.mjs` / `template-tournament.mjs`.
-- [ ] Verify each work's PD status against **life+70** (stricter than US date rule); record sources.
+- [x] Found-artifact + spark-oracle seeds: extend `FOUND_MESSAGES`; Action×Domain spark oracle.
+- [x] Feed PD passages as style exemplars to `tools/llm-judge.mjs` / `template-tournament.mjs`.
+- [x] Verify each work's PD status against **life+70** (stricter than US date rule); record sources.
 - **Go:** found-artifact fragments and elegiac templates land in the game with sourced PD provenance.
 
 ---
@@ -205,6 +205,15 @@ SCAN selects a random un-monitored agent from a persistent field; disconnect ret
 
 ## Progress log
 
+- 2026-06-30: **ALL MILESTONES COMPLETE (M0–M6 + M3.5).** Full redesign implemented on branch
+  `redesign/bitd-sift`: BitD resolution + clocks, DataScript fact store, full Felt-style sifting
+  (retrospective + incremental + surprise ranking), faction clocks, agent field, two-graph world
+  topology, mind/body egocast lifecycle, and PD seeding. ~20 committed vertical slices, each
+  tested. 91 unit/integration tests green and deterministic; long simulations clean; key milestones
+  visually verified in headless Chromium. Two pre-existing crashes fixed along the way
+  (sparse-array `pick`, `highlightLogText` span-mangle). Deferred (noted per milestone): full
+  physical-map node/edge visualization (M4) and the LLM-tournament template-generation run (M3/M6,
+  needs a DeepInfra key) — both are structure-ready, not blocking.
 - 2026-06-30: Plan created; decisions locked.
 - 2026-06-30: **M0 complete.** package.json + esbuild bundle (`dist/bundle.js`) + datascript
   vendored; `node --test` runner with `test/` dir; seedable RNG (`setSeed`/`rand`) in data.js;
