@@ -1,7 +1,7 @@
 // === MAIN ENTRY POINT ===
 
 import {
-  createWorld, createVessel, load, tick, checkGlobalEvent,
+  createWorld, createVessel, connectFromField, load, tick, checkGlobalEvent,
   getState, getVessel, setCallbacks, boostVessel, pingVessel, injectCommand,
   checkSatDecay, getSatHealth, checkWorldThreats,
 } from './game.js';
@@ -269,27 +269,28 @@ function setupAddVessel() {
     //   await gameAlert('Maximum 8 vessel feeds.');
     //   return;
     // }
-    const vessel = createVessel();
+    // Tune into an autonomous agent already living in the field — not a freshly spawned one (§17).
+    const vessel = connectFromField();
     createVesselColumn(vessel);
     addVesselTab(vessel);
     switchToVesselTab(vessel.id);
 
-    // Add initial log entry with recruitment context
-    let recruitText = '';
+    // The agent was already out there; the operator is establishing a link, not creating it.
+    let linkText = '';
     if (vessel.recruitLink) {
       const link = vessel.recruitLink;
       if (link.type === 'faction') {
-        recruitText = ` Recruited via ${link.shared} cultural network — ${link.anchorName} flagged this ego on faction mesh.`;
+        linkText = ` Shares ${link.shared} cultural mesh with ${link.anchorName}.`;
       } else if (link.type === 'location') {
-        recruitText = ` Detected near ${link.shared} — ${link.anchorName} reported secondary signal at same coordinates.`;
+        linkText = ` Operating near ${link.shared}, close to ${link.anchorName}.`;
       } else if (link.type === 'directive') {
-        recruitText = ` Shares directive with ${link.anchorName}: "${link.shared}" Parallel mission acknowledged.`;
+        linkText = ` Running a parallel directive to ${link.anchorName}: "${link.shared}"`;
       }
     }
     const entry = {
       time: new Date().toTimeString().slice(0, 8),
-      text: `New signal acquired. ${vessel.designation} — ${vessel.chassis.size} ${vessel.chassis.locomotion} ${vessel.chassis.type}. Culture: ${vessel.culture}. Directive: "${vessel.directive}" Glitch: ${vessel.glitch}.${recruitText}`,
-      phase: 'IDLE',
+      text: `Signal lock acquired — connection established with ${vessel.designation}. ${vessel.chassis.size} ${vessel.chassis.locomotion} ${vessel.chassis.type}. Culture: ${vessel.culture}. Directive: "${vessel.directive}" Glitch: ${vessel.glitch}.${linkText}`,
+      phase: vessel.mission.phase,
       isEvent: false,
     };
     vessel.log.push(entry);
@@ -369,6 +370,7 @@ async function init() {
     }
     updateSatelliteHealth();
     updateDarkMode();
+    updateFactionClocks();
 
     // Fix tick timers and migrate old saves
     const now = Date.now();
@@ -409,9 +411,9 @@ async function init() {
     showGameUI();
     initAudio(preloaded);
 
-    // Create world and first vessel
+    // Create the populated world, then tune into the first agent from its field (§17).
     const state = createWorld(operatorId);
-    const vessel = createVessel();
+    const vessel = connectFromField();
     createVesselColumn(vessel);
     addVesselTab(vessel);
     switchToVesselTab(vessel.id);
@@ -419,14 +421,15 @@ async function init() {
     // Initial log entry
     const entry = {
       time: new Date().toTimeString().slice(0, 8),
-      text: `Signal acquired. ${vessel.designation} online. ${vessel.chassis.size} ${vessel.chassis.locomotion} ${vessel.chassis.type}. Culture: ${vessel.culture}. Directive: "${vessel.directive}" Glitch detected: ${vessel.glitch}. Monitoring feed.`,
-      phase: 'IDLE',
+      text: `Signal lock acquired. ${vessel.designation} online — already operating in the field. ${vessel.chassis.size} ${vessel.chassis.locomotion} ${vessel.chassis.type}. Culture: ${vessel.culture}. Directive: "${vessel.directive}" Glitch detected: ${vessel.glitch}. Monitoring feed.`,
+      phase: vessel.mission.phase,
       isEvent: false,
     };
     vessel.log.push(entry);
     appendLogEntry(vessel.id, entry);
 
     updateSatelliteHealth();
+    updateFactionClocks();
     setupVesselSelection();
     setupCommands();
     setupAddVessel();

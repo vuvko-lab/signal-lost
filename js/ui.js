@@ -1,7 +1,7 @@
 // === UI RENDERING ===
 
 import { CULTURES, PHENOMENA, CULTURE_DESCRIPTIONS, PHASE_DESCRIPTIONS, STAT_DESCRIPTIONS, PHASE_OBJECTIVES } from './data.js';
-import { getState, getVessel, getPhases, getObjective, removeVessel } from './game.js';
+import { getState, getVessel, getPhases, getObjective, disconnectVessel } from './game.js';
 
 const PHASES = getPhases();
 
@@ -319,9 +319,10 @@ export function createVesselColumn(vessel) {
       await gameAlert('Cannot disconnect last vessel.');
       return;
     }
-    if (!await gameConfirm(`Disconnect from ${vessel.designation}? Signal will be lost.`)) return;
+    if (!await gameConfirm(`Disconnect from ${vessel.designation}? It returns to the field and keeps operating — you can reconnect later.`)) return;
 
-    removeVessel(vessel.id);
+    // Returns the agent to the field ALIVE (§17) — disconnecting is not destroying it.
+    disconnectVessel(vessel.id);
     removeVesselColumn(vessel.id);
     removeVesselTab(vessel.id);
 

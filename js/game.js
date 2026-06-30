@@ -157,6 +157,10 @@ export function createWorld(operatorId) {
     });
   }
 
+  // The world is already populated with autonomous agents the operator can tune into (§17).
+  state.world.field = [];
+  seedField(FIELD_MIN);
+
   return state;
 }
 
@@ -199,8 +203,17 @@ function generateOperatorId() {
   return `${pick(prefixes)}-${randInt(100, 999)}`;
 }
 
-export function createVessel() {
-  const usedNames = state.vessels.map(v => v.designation);
+// Every agent the world knows about — monitored (vessels) plus the un-monitored field.
+// Designation uniqueness and faction diversity are computed over the whole population so
+// the operator never sees two agents with the same name (§17).
+function allKnownAgents() {
+  return [...state.vessels, ...(state.world?.field || [])];
+}
+
+// Build an agent without monitoring it (no push to state.vessels). The field is seeded with
+// these; createVessel() and connectFromField() decide who becomes monitored (§17/M3.5).
+function buildAgent() {
+  const usedNames = allKnownAgents().map(v => v.designation);
   let designation;
   do {
     designation = pick(DESIGNATIONS);
@@ -209,7 +222,7 @@ export function createVessel() {
   // Ego recruitment: new egos share something with an existing ego,
   // but faction diversity is weighted — under-represented factions preferred
   let culture, zone, directive, recruitLink = null;
-  const existing = state.vessels.filter(v => v.designation !== designation);
+  const existing = allKnownAgents().filter(v => v.designation !== designation);
 
   if (existing.length > 0) {
     const anchor = pick(existing);
@@ -325,9 +338,54 @@ export function createVessel() {
     recruitLink,  // null for first vessel, { type, anchorId, anchorName, shared } for recruited
   };
 
+  return vessel;
+}
+
+// Create a *monitored* agent (added to state.vessels). Kept for tests/internal callers and
+// as the fallback when the field is empty.
+export function createVessel() {
+  const vessel = buildAgent();
   state.vessels.push(vessel);
   return vessel;
 }
+
+// Seed the world's field of un-monitored autonomous agents (§17). Called at world creation
+// and to replenish so SCAN always has someone to connect to.
+function seedField(n) {
+  if (!state.world.field) state.world.field = [];
+  for (let i = 0; i < n; i++) state.world.field.push(buildAgent());
+}
+
+// Operator connects to an agent already living in the field — selects a random un-monitored
+// one rather than spawning a new one (§17). Falls back to a fresh agent only if the field is
+// empty. Returns the now-monitored agent.
+export function connectFromField() {
+  if (!state.world.field || state.world.field.length === 0) {
+    seedField(1);
+  }
+  const idx = randInt(0, state.world.field.length - 1);
+  const agent = state.world.field.splice(idx, 1)[0];
+  agent.nextTick = Date.now() + randInt(3, 6) * 1000;  // resume on connect
+  state.vessels.push(agent);
+  // Keep the field stocked so the operator can always tune to someone new.
+  if (state.world.field.length < FIELD_MIN) seedField(FIELD_MIN - state.world.field.length);
+  return agent;
+}
+
+// Operator disconnects from an agent: it returns to the field ALIVE (still exists, dormant) —
+// monitoring is not life-or-death (§17). Returns the agent, or null if not monitored.
+export function disconnectVessel(vesselId) {
+  const idx = state.vessels.findIndex(v => v.id === vesselId);
+  if (idx === -1) return null;
+  const agent = state.vessels.splice(idx, 1)[0];
+  if (!state.world.field) state.world.field = [];
+  state.world.field.push(agent);
+  save();
+  return agent;
+}
+
+// Field population target (how many un-monitored agents the world keeps available).
+const FIELD_MIN = 6;
 
 // === PROCEDURAL ARC GENERATION ===
 
