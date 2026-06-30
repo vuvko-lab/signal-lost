@@ -13,7 +13,12 @@ const known = new Set([
   'arc_count','sat_health','rand_direction','glitch_event',
   'self','other','other_hp','other_arc','culture_speech_other',
   'creature','vehicle','structure','found_message',
+  'msg', // operator inject-command text (substituted in injectCommand)
+  // BitD redesign tags supplied by the resolved fact (§8)
+  'position','effect','outcome','consequence',
 ]);
+
+// {clock:goal} / {clock:danger} use a colon, handled like rand:/s_ below.
 
 const lines = src.split('\n');
 const broken = [];

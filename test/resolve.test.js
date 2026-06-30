@@ -5,7 +5,7 @@ import { setSeed } from '../js/data.js';
 import {
   gradedRoll, bucketPosition, computeExposure, computeEffect,
   deriveConsequence, decideResist, applyResistance, chooseApproach,
-  approachWeights, resolveAction, goalTicks,
+  approachWeights, resolveAction, goalTicks, tradePositionEffect,
 } from '../js/resolve.js';
 
 function vessel(over = {}) {
@@ -212,6 +212,29 @@ test('resolveAction: returns a complete, self-consistent outcome', () => {
   if (out.outcome === 'success' || out.outcome === 'crit') {
     assert.equal(out.raw_consequence, null);
   }
+  setSeed(null);
+});
+
+test('tradePositionEffect: push trades position for effect, safe the reverse', () => {
+  assert.deepEqual(tradePositionEffect('controlled', 'standard', 'push'), { position: 'risky', effect: 'great' });
+  assert.deepEqual(tradePositionEffect('risky', 'standard', 'safe'), { position: 'controlled', effect: 'limited' });
+  // Clamps at the ends.
+  assert.deepEqual(tradePositionEffect('desperate', 'great', 'push'), { position: 'desperate', effect: 'great' });
+  assert.deepEqual(tradePositionEffect('controlled', 'limited', 'safe'), { position: 'controlled', effect: 'limited' });
+  assert.deepEqual(tradePositionEffect('risky', 'standard', 'none'), { position: 'risky', effect: 'standard' });
+});
+
+test('resolveAction: a pushing culture ends up no safer than a cautious one', () => {
+  // Compare aggregate position riskiness between stochast (push) and determinist (safe).
+  const order = { controlled: 0, risky: 1, desperate: 2 };
+  let pushSum = 0, safeSum = 0;
+  for (let s = 0; s < 80; s++) {
+    setSeed(s);
+    pushSum += order[resolveAction(vessel({ culture: 'stochast' }), { phase: 'BREACH', clock: { size: 6 } }).position];
+    setSeed(s);
+    safeSum += order[resolveAction(vessel({ culture: 'determinist' }), { phase: 'BREACH', clock: { size: 6 } }).position];
+  }
+  assert.ok(pushSum > safeSum, `push should sit in riskier positions (${pushSum} vs ${safeSum})`);
   setSeed(null);
 });
 

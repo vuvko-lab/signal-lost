@@ -222,12 +222,14 @@ export const CHASSIS_APPROACH = {
 export const ACTION_POOL = { interface: 'mind', research: 'mind', hardware: 'body' };
 
 // Per-culture stance: approach bias, position bias, resist + crit policy (§4.2, §4.6, §5.2).
+// `trade` is the BitD push/play-safe lever (§4): 'push' accepts a worse position for a
+// better effect (bold); 'safe' accepts a weaker effect for a safer position (cautious).
 export const CULTURE_STANCE = {
-  determinist: { approach: 'interface', position_bias: -1.5, resist: 'always',     crit: 'buyback' },
-  stochast:    { approach: 'research',  position_bias: +2.0, resist: 'rarely',     crit: 'goal'    },
-  swarm:       { approach: 'consensus', position_bias:  0.0, resist: 'if_allies',  crit: 'goal'    },
-  recursive:   { approach: 'rotate',    position_bias:  0.0, resist: 'if_energy',  crit: 'goal'    },
-  archivist:   { approach: 'research',  position_bias: -1.0, resist: 'always',     crit: 'buyback' },
+  determinist: { approach: 'interface', position_bias: -1.5, resist: 'always',     crit: 'buyback', trade: 'safe' },
+  stochast:    { approach: 'research',  position_bias: +2.0, resist: 'rarely',     crit: 'goal',    trade: 'push' },
+  swarm:       { approach: 'consensus', position_bias:  0.0, resist: 'if_allies',  crit: 'goal',    trade: 'none' },
+  recursive:   { approach: 'rotate',    position_bias:  0.0, resist: 'if_energy',  crit: 'goal',    trade: 'push' },
+  archivist:   { approach: 'research',  position_bias: -1.0, resist: 'always',     crit: 'buyback', trade: 'safe' },
 };
 
 // Base weight a culture puts on its preferred rating when choosing an approach (§4.1).

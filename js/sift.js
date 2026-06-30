@@ -11,6 +11,7 @@
 //   impression   { kind:'impression', source, target, value, cause_event_id }
 
 import { db, transact, query, ds } from './store.js';
+import { pick } from './data.js';
 import { PATTERNS, FORESHADOWS } from './patterns.js';
 
 // --- relationships & impressions (§6.2) -------------------------------------
@@ -103,12 +104,15 @@ function runPatternSet(set, ctx, kind) {
     try {
       const found = pattern.detect(ctx) || [];
       for (const m of found) {
+        // Pattern-attached templates (§8): pick among variants for narrative variety, else
+        // fall back to the single microstory(). Variants are (m, ctx) => string.
+        const render = pattern.variants?.length ? pick(pattern.variants) : pattern.microstory;
         matches.push({
           pattern: pattern.id,
           kind,
           actor: m.actor || null,
           target: m.target || null,
-          text: pattern.microstory(m, ctx),
+          text: render(m, ctx),
           spawn: pattern.on_match ? pattern.on_match(m, ctx) : null,
           surprise: m.surprise ?? pattern.surprise ?? 1,
         });

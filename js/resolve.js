@@ -110,6 +110,27 @@ export function computeEffect(bestSkill, ctx = defaultCtx()) {
   return EFFECTS[band];
 }
 
+// Culture push/play-safe trade (§4): shift one step along the position↔effect axis before
+// the roll. 'push' → worse position, better effect; 'safe' → safer position, weaker effect.
+const POS_ORDER = ['controlled', 'risky', 'desperate'];
+export function tradePositionEffect(position, effect, policy) {
+  const pi = POS_ORDER.indexOf(position);
+  const ei = EFFECTS.indexOf(effect);
+  if (policy === 'push') {
+    return {
+      position: POS_ORDER[Math.min(POS_ORDER.length - 1, pi + 1)],
+      effect: EFFECTS[Math.min(EFFECTS.length - 1, ei + 1)],
+    };
+  }
+  if (policy === 'safe') {
+    return {
+      position: POS_ORDER[Math.max(0, pi - 1)],
+      effect: EFFECTS[Math.max(0, ei - 1)],
+    };
+  }
+  return { position, effect };
+}
+
 // --- 4.4 The graded roll -----------------------------------------------------
 
 export function gradedRoll(bestSkill, difficulty) {
@@ -194,8 +215,14 @@ export function resolveAction(vessel, { phase, clock, ctx } = {}) {
     ((chassisRating === 'research' && rating === 'hardware') ||
      (chassisRating === 'hardware' && rating === 'research')));
 
-  const position = computePosition(vessel, phase, ctx);
-  const effect = computeEffect(bestSkill, ctx);
+  let position = computePosition(vessel, phase, ctx);
+  let effect = computeEffect(bestSkill, ctx);
+
+  // Culture pushes for effect or plays safe for position (§4 trade), unless told not to.
+  const tradePolicy = (CULTURE_STANCE[vessel.culture] || {}).trade;
+  if (tradePolicy && tradePolicy !== 'none' && !ctx.noTrade) {
+    ({ position, effect } = tradePositionEffect(position, effect, tradePolicy));
+  }
 
   const tier = CLOCK_TIER[clock?.size] ?? ctx.obstacleTier;
   const dc = (TIER_DC[tier] ?? 12) + Math.floor((vessel.mission?.arc_count || 0) / 3);
