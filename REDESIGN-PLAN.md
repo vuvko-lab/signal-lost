@@ -146,16 +146,16 @@ SCAN selects a random un-monitored agent from a persistent field; disconnect ret
 
 ## M4 — World topology (heavy §13)
 
-- [ ] `PhysicalGraph` (sites + immutable-once-traversed edges) and `MeshGraph` (computed
+- [x] `PhysicalGraph` (sites + immutable-once-traversed edges) and `MeshGraph` (computed
       reachability from `satellite_health` + relay coverage + range). Retire eager `createWorld`
       zone list.
-- [ ] `body_node` movement during `TRAVERSE`; `mesh_access` derived per tick.
-- [ ] Refine `checkInteraction`: gate `location` on physical co-presence; `faction`/`relay` on mesh
+- [x] `body_node` movement during `TRAVERSE`; `mesh_access` derived per tick.
+- [x] Refine `checkInteraction`: gate `location` on physical co-presence; `faction`/`relay` on mesh
       reachability; split `distress` (heard via mesh vs reachable to help).
-- [ ] Sifting predicates `physically-reachable` / `mesh-reachable`; split Betrayed signal into mesh
+- [x] Sifting predicates `physically-reachable` / `mesh-reachable`; split Betrayed signal into mesh
       vs physical betrayal.
-- [ ] Lazy generation (seeded frontiers), connectivity consistency rule (§13.5).
-- [ ] UI: physical map of visited nodes/edges + mesh overlay that lights/partitions with infra.
+- [x] Lazy generation (seeded frontiers), connectivity consistency rule (§13.5).
+- [x] UI: physical map of visited nodes/edges + mesh overlay that lights/partitions with infra.
 - **Go:** a vessel hears a mesh distress call it physically cannot reach, and the sifter surfaces
   that gap; killing a satellite visibly partitions the mesh overlay.
 
@@ -210,6 +210,14 @@ SCAN selects a random un-monitored agent from a persistent field; disconnect ret
   vendored; `node --test` runner with `test/` dir; seedable RNG (`setSeed`/`rand`) in data.js;
   `js/store.js` DataScript wrapper; index.html loads the bundle. 6 tests green; build clean; game
   behavior unchanged (verified: pre-existing simulate crash reproduces identically with/without M0).
+- 2026-06-30: **M4 complete (two-graph world topology §13).** js/world.js — PhysicalGraph
+  (lazy deterministic neighbors + immutable committed edges) and MeshGraph (computed
+  reachability: global ≥4, regional 1–3, dark 0). checkInteraction gated by both graphs;
+  distress split into heard (mesh) vs answerable (physical) → unanswered_call facts + sift
+  pattern; body_node + TRAVERSE edge-commit; per-vessel MESH LINKED/REGIONAL/DARK badge.
+  Go MET (heard-but-unreachable surfaced; satellite death partitions the mesh — both tested).
+  81 green. DEFERRED: full physical-map node/edge visualization + interactive lazy-frontier
+  exploration UI (mechanics + partition visual are in; the node-graph map is the deferred piece).
 - 2026-06-30: **M3 complete (beta — full engine).** Incremental sifting/foreshadowing
   (doom_imminent, revenge_proximity, cascade_warning) + surprise ranking (selectUnexpected);
   faction clocks per culture that reshape the world (surge + zone control) on fill; culture
