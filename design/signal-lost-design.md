@@ -543,3 +543,21 @@ the operator is watching. The operator **connects to** (tunes into) agents alrea
 
 This lands as its own milestone **(M3.5)** before the heavy world topology (§13/M4), because it
 changes `createVessel`/agent-lifecycle semantics that M4/M5 build on.
+
+---
+
+## 18. PD-seeding implementation note (M6, 2026-06-30)
+
+Implemented in `js/data.js`: original expansion banks (`DECAY_NOUNS`, `ELEGIAC_CLOSES`,
+`RUIN_PLACES`) in the elegiac/ruin register (mode 1/2 — original words, nothing reproduced),
+verbatim found-artifact fragments (`PD_ARTIFACTS`, mode 3 — where the quote IS the point), and
+the Action × Domain spark oracle (`SPARK_ACTIONS`/`SPARK_DOMAINS`/`sparkOracle()`).
+
+**Provenance verified (life+70, the stricter rule):** all quoted artifacts are PD worldwide —
+Shelley *Ozymandias* (d. 1822), Ecclesiastes/KJV, Shakespeare (d. 1616). **Forster's *The Machine
+Stops* is deliberately excluded** (US-PD by date but author d. 1970 → not life+70 PD until 2041,
+§15.2's trap); a test (`test/pd-seeding.test.js`) guards against its reintroduction.
+
+Tooling note: feeding PD passages as style exemplars to `tools/llm-judge.mjs` /
+`template-tournament.mjs` (§15.4) requires a DeepInfra key — the banks above are the offline
+product; the generator wiring is unchanged and ready to point at the new buckets.

@@ -13,6 +13,7 @@ import {
   CREATURES, VEHICLES, STRUCTURES, FOUND_MESSAGES,
   PHASE_OUTCOME_TEMPLATES, CONSEQUENCE_PHRASES, DANGER_CLOCK_NAMES, GOAL_CLOCK_NAMES,
   CULTURE_STANCE, CHASSIS_APPROACH,
+  DECAY_NOUNS, ELEGIAC_CLOSES, RUIN_PLACES, PD_ARTIFACTS, sparkOracle,
 } from './data.js';
 import { resolveAction, gradedRoll } from './resolve.js';
 import {
@@ -474,6 +475,10 @@ function fillTemplate(template, vessel, res = null) {
     .replace(/\{vehicle\}/g, pick(VEHICLES))
     .replace(/\{structure\}/g, pick(STRUCTURES))
     .replace(/\{found_message\}/g, pick(FOUND_MESSAGES))
+    .replace(/\{decay_noun\}/g, pick(DECAY_NOUNS))      // §15 PD-register expansion banks
+    .replace(/\{elegiac_close\}/g, pick(ELEGIAC_CLOSES))
+    .replace(/\{ruin_place\}/g, pick(RUIN_PLACES))
+    .replace(/\{spark\}/g, sparkOracle())
     .replace(/\{rand:(\d+)-(\d+)\}/g, (_, min, max) => randInt(parseInt(min), parseInt(max)))
     .replace(/\{rand:([^}]+)\}/g, (_, choices) => pick(choices.split('/')))
     .replace(/\{glitch_event\}/g, rand() < 0.2 ? `Glitch: ${vessel.glitch}.` : '')
@@ -1512,6 +1517,9 @@ export function tick(vessel) {
   // Sift the accumulated facts and occasionally surface a recognized microstory (§7).
   maybeSurfaceMicrostory(vessel);
 
+  // Rarely uncover a public-domain found-artifact (§15).
+  maybeSurfaceArtifact(vessel);
+
   // Callbacks
   if (onLogEntry) onLogEntry(vessel.id, entry);
   if (onStatsChange) onStatsChange(vessel.id);
@@ -1593,6 +1601,24 @@ function maybeSurfaceMicrostory(vessel) {
   host.log.push(entry);
   if (host.log.length > 100) host.log.shift();
   if (onLogEntry) onLogEntry(host.id, entry);
+}
+
+// Found-artifact mechanic (§15.3): a vessel uncovers a corroded slate bearing a fragment of
+// pre-Collapse human writing — a deliberate diegetic quotation of public-domain literature, the
+// thematic bullseye (ruin, vanitas, deep-time). Rare, and only during exploration phases.
+function maybeSurfaceArtifact(vessel) {
+  if (vessel.mission.phase !== 'TRAVERSE' && vessel.mission.phase !== 'CORE') return;
+  if (rand() > 0.04) return;
+  const art = pick(PD_ARTIFACTS);
+  const frames = [
+    `Uncovered a corroded data-slate in ${vessel.location}. The text still resolves: "${art.text}" — ${art.source}. Pre-Collapse. Human. ${vessel.designation} logs it and moves on.`,
+    `Inscription found, etched deep enough to outlast the ${pick(DECAY_NOUNS)}: "${art.text}" Attribution recovered: ${art.source}.`,
+    `A fragment surfaces from the archive-rot: "${art.text}" (${art.source}). Whoever wrote it is ${pick(ELEGIAC_CLOSES)}`,
+  ];
+  const entry = { time: formatTime(Date.now()), text: pick(frames), phase: vessel.mission.phase, isEvent: false, artifact: true };
+  vessel.log.push(entry);
+  if (vessel.log.length > 100) vessel.log.shift();
+  if (onLogEntry) onLogEntry(vessel.id, entry);
 }
 
 // React to a sifted pattern's on_match spawn (§7.2): bias a vessel desperate, hint a mission.

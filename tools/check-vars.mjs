@@ -16,6 +16,8 @@ const known = new Set([
   'msg', // operator inject-command text (substituted in injectCommand)
   // BitD redesign tags supplied by the resolved fact (§8)
   'position','effect','outcome','consequence',
+  // PD-register expansion banks + spark oracle (§15)
+  'decay_noun','elegiac_close','ruin_place','spark',
 ]);
 
 // {clock:goal} / {clock:danger} use a colon, handled like rand:/s_ below.
