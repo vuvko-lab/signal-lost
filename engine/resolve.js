@@ -11,7 +11,7 @@ import {
   OUTCOME_BANDS, EFFECT_TICKS, CONSEQUENCE_SEVERITY, PHASE_CONSEQUENCE_TYPE,
   PHASE_EXPOSURE, PHASE_APPROACH, CHASSIS_APPROACH, CULTURE_STANCE,
   APPROACH_WEIGHTS, CLOCK_TIER, TIER_DC,
-} from './data.js';
+} from '../data/index.js';
 
 const RATINGS = ['hardware', 'interface', 'research'];
 

@@ -5,7 +5,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const dataSource = readFileSync(join(__dirname, '..', 'js', 'data.js'), 'utf8');
+const dataSource = readFileSync(join(__dirname, '..', 'data', 'index.js'), 'utf8');
 
 function extractArray(name) {
   const re = new RegExp(`export const ${name}\\s*=\\s*(\\{[\\s\\S]*?\\});|export const ${name}\\s*=\\s*(\\[[\\s\\S]*?\\]);`, 'm');

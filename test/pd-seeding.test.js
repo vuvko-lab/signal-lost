@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
   setSeed, DECAY_NOUNS, ELEGIAC_CLOSES, RUIN_PLACES, PD_ARTIFACTS,
   SPARK_ACTIONS, SPARK_DOMAINS, sparkOracle,
-} from '../js/data.js';
+} from '../data/index.js';
 
 test('expansion banks are non-empty original vocabulary', () => {
   for (const bank of [DECAY_NOUNS, ELEGIAC_CLOSES, RUIN_PLACES, SPARK_ACTIONS, SPARK_DOMAINS]) {

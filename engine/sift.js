@@ -11,7 +11,7 @@
 //   impression   { kind:'impression', source, target, value, cause_event_id }
 
 import { db, transact, query, ds } from './store.js';
-import { pick } from './data.js';
+import { pick } from '../data/index.js';
 import { PATTERNS, FORESHADOWS } from './patterns.js';
 
 // --- relationships & impressions (§6.2) -------------------------------------

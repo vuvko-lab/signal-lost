@@ -10,11 +10,11 @@ globalThis.localStorage = {
 };
 let _t = 0; globalThis.Date.now = () => (_t += 1000);
 
-const { setSeed } = await import('../js/data.js');
-const game = await import('../js/game.js');
-const { query } = await import('../js/store.js');
-const sift = await import('../js/sift.js');
-const { physicallyReachable } = await import('../js/world.js');
+const { setSeed } = await import('../data/index.js');
+const game = await import('../engine/game.js');
+const { query } = await import('../engine/store.js');
+const sift = await import('../engine/sift.js');
+const { physicallyReachable } = await import('../engine/world.js');
 
 test('heard-but-unreachable distress → unanswered_call fact the sifter surfaces', () => {
   setSeed(42);

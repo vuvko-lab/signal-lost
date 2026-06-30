@@ -5,7 +5,7 @@
 // completion side effects (phase skip/insert, faction reshape) are dispatched by game.js,
 // which owns mission state — see handleClockCompletion there.
 
-import { CLOCK_SIZES, PHASE_DANGER_SIZE } from './data.js';
+import { CLOCK_SIZES, PHASE_DANGER_SIZE } from '../data/index.js';
 import { goalTicks } from './resolve.js';
 
 let _clockSeq = 0;

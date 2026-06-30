@@ -4,7 +4,7 @@ import {
   createWorld, createVessel, connectFromField, load, tick, checkGlobalEvent,
   getState, getVessel, setCallbacks, boostVessel, pingVessel, injectCommand,
   checkSatDecay, getSatHealth, checkWorldThreats,
-} from './game.js';
+} from '../engine/game.js';
 
 import {
   renderBootScreen, hideBootScreen, showGameUI,
@@ -29,7 +29,7 @@ import {
   RELAY_TEMPLATES, RELAY_OBJECTIVES, RELAY_LOOT, INTERACTION_TEMPLATES,
   WORLD_THREATS, ARC_STRUCTURES, ARC_MODIFIERS, ENCOUNTER_THEMES, DIRECTIONS,
   INJECT_MANIFESTATIONS, INJECT_RELAY_MANIFESTATIONS,
-} from './data.js';
+} from '../data/index.js';
 
 // === GAME LOOP ===
 

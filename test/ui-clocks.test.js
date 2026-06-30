@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {}, clear() {} };
-const { renderClocksHTML } = await import('../js/ui.js');
+const { renderClocksHTML } = await import('../ui/ui.js');
 
 function vesselWithClocks() {
   return {

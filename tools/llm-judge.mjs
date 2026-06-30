@@ -99,7 +99,7 @@ function selectModels() {
 const MODELS = selectModels();
 
 // Import game data dynamically
-const dataPath = join(ROOT, 'js/data.js');
+const dataPath = join(ROOT, 'data/index.js');
 const dataSource = readFileSync(dataPath, 'utf8');
 
 // Parse key arrays from data.js (they're ES module exports, so we eval-extract)
@@ -753,7 +753,7 @@ async function run() {
 
     if (applied > 0) {
       writeFileSync(dataPath, modified);
-      console.log(`Applied ${applied} new templates/scenes to js/data.js`);
+      console.log(`Applied ${applied} new templates/scenes to data/index.js`);
     } else {
       console.log('Nothing to apply.');
     }

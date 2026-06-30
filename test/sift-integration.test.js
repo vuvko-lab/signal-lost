@@ -8,10 +8,10 @@ globalThis.localStorage = {
   setItem(k, v) { this._s[k] = String(v); }, removeItem(k) { delete this._s[k]; }, clear() { this._s = {}; },
 };
 
-const { setSeed } = await import('../js/data.js');
-const game = await import('../js/game.js');
-const { query } = await import('../js/store.js');
-const { getCharge } = await import('../js/sift.js');
+const { setSeed } = await import('../data/index.js');
+const game = await import('../engine/game.js');
+const { query } = await import('../engine/store.js');
+const { getCharge } = await import('../engine/sift.js');
 
 test('a refused distress call writes a persistent negative impression (grudge)', () => {
   setSeed(2024);

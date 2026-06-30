@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Remove duplicate template strings from js/data.js arrays.
+// Remove duplicate template strings from data/index.js arrays.
 // Normalizes whitespace before comparing. Preserves first occurrence.
 
 import { readFileSync, writeFileSync } from 'fs';
@@ -7,7 +7,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const dataPath = join(__dirname, '..', 'js', 'data.js');
+const dataPath = join(__dirname, '..', 'data', 'index.js');
 
 const src = readFileSync(dataPath, 'utf8');
 const lines = src.split('\n');
@@ -43,7 +43,7 @@ for (let i = 0; i < lines.length; i++) {
 
 if (removed > 0) {
   writeFileSync(dataPath, out.join('\n'));
-  console.log(`Removed ${removed} duplicate templates from js/data.js`);
+  console.log(`Removed ${removed} duplicate templates from data/index.js`);
 } else {
   console.log('No duplicates found.');
 }

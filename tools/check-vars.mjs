@@ -5,7 +5,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const src = readFileSync(join(__dirname, '..', 'js', 'data.js'), 'utf8');
+const src = readFileSync(join(__dirname, '..', 'data', 'index.js'), 'utf8');
 
 const known = new Set([
   'designation','culture_speech','zone','loot','npc','weather','obstacle',

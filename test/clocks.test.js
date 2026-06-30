@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   createClock, isComplete, tickClock, advanceGoal, advanceDanger,
   goalClockSize, dangerClockSize, mostFilledDanger, dangerFill, buyback,
-} from '../js/clocks.js';
+} from '../engine/clocks.js';
 
 test('createClock: defaults and clamping of bad sizes', () => {
   const c = createClock({ name: 'Reach the Core', kind: 'goal', size: 6 });

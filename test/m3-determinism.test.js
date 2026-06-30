@@ -8,8 +8,8 @@ globalThis.localStorage = {
   setItem(k, v) { this._s[k] = String(v); }, removeItem(k) { delete this._s[k]; }, clear() { this._s = {}; },
 };
 
-const { setSeed } = await import('../js/data.js');
-const game = await import('../js/game.js');
+const { setSeed } = await import('../data/index.js');
+const game = await import('../engine/game.js');
 
 // Run a fully deterministic simulation and return the sequence of surfaced microstories.
 function runSim(seed, { vessels = 4, steps = 1500 } = {}) {

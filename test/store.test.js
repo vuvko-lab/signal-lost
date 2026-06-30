@@ -1,7 +1,7 @@
 // M0 — prove the DataScript fact store stands up and round-trips.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initStore, transact, query, db, ds } from '../js/store.js';
+import { initStore, transact, query, db, ds } from '../engine/store.js';
 
 test('store: transact then query round-trips an entity', () => {
   initStore();

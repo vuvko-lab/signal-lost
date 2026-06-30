@@ -67,7 +67,7 @@ function calibrateScore(rawScore, judgeLabel) {
 // ============================================================
 // DATA EXTRACTION
 // ============================================================
-const dataPath = join(ROOT, 'js/data.js');
+const dataPath = join(ROOT, 'data/index.js');
 const dataSource = readFileSync(dataPath, 'utf8');
 
 function extractArray(name) {
@@ -844,7 +844,7 @@ function applyToDataJs(newTemplates) {
 
   if (applied > 0) {
     writeFileSync(dataPath, modified);
-    console.log(`Applied ${applied} new templates to js/data.js`);
+    console.log(`Applied ${applied} new templates to data/index.js`);
   }
   return applied;
 }
@@ -992,7 +992,7 @@ async function run() {
       }
       // Verify syntax
       try {
-        const out = execSync('node -c js/data.js', { cwd: ROOT, encoding: 'utf8' });
+        const out = execSync('node -c data/index.js', { cwd: ROOT, encoding: 'utf8' });
         console.log('data.js syntax: OK');
       } catch (e) {
         console.error('data.js syntax check FAILED:', e.message);

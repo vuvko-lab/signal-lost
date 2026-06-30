@@ -3,8 +3,8 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {}, clear() {} };
-const { initStore, transact } = await import('../js/store.js');
-const sift = await import('../js/sift.js');
+const { initStore, transact } = await import('../engine/store.js');
+const sift = await import('../engine/sift.js');
 
 beforeEach(() => initStore());
 

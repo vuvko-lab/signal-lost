@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   physicalNeighbors, commitEdge, physicallyReachable, meshAccess, meshReachable, isMeshIsolated,
-} from '../js/world.js';
+} from '../engine/world.js';
 
 function world(sat = 5) {
   return {

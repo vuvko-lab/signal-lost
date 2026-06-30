@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {}, clear() {} };
-const { highlightLogText } = await import('../js/ui.js');
+const { highlightLogText } = await import('../ui/ui.js');
 
 // A well-formed fragment has balanced <span ...> ... </span> and no stray `class="` leak
 // outside an opening tag.

@@ -59,7 +59,7 @@ function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 // ============================================================
 // EXTRACT GAME DATA (same approach as llm-judge.mjs)
 // ============================================================
-const dataPath = join(ROOT, 'js/data.js');
+const dataPath = join(ROOT, 'data/index.js');
 const dataSource = readFileSync(dataPath, 'utf8');
 
 function extractArray(name) {

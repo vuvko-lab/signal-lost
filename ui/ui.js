@@ -1,7 +1,7 @@
 // === UI RENDERING ===
 
-import { CULTURES, PHENOMENA, CULTURE_DESCRIPTIONS, PHASE_DESCRIPTIONS, STAT_DESCRIPTIONS, PHASE_OBJECTIVES } from './data.js';
-import { getState, getVessel, getPhases, getObjective, disconnectVessel } from './game.js';
+import { CULTURES, PHENOMENA, CULTURE_DESCRIPTIONS, PHASE_DESCRIPTIONS, STAT_DESCRIPTIONS, PHASE_OBJECTIVES } from '../data/index.js';
+import { getState, getVessel, getPhases, getObjective, disconnectVessel } from '../engine/game.js';
 
 const PHASES = getPhases();
 

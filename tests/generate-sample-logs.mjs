@@ -17,11 +17,11 @@ globalThis.localStorage = {
 
 // === IMPORTS ===
 import { writeFileSync } from 'fs';
-import { CULTURE_KEYS, CULTURES, randInt } from '../js/data.js';
+import { CULTURE_KEYS, CULTURES, randInt } from '../data/index.js';
 import {
   createWorld, createVessel, tick, checkGlobalEvent, checkSatDecay,
   getState, setCallbacks, clearSave,
-} from '../js/game.js';
+} from '../engine/game.js';
 
 // === CLI ARGS ===
 const args = process.argv.slice(2);

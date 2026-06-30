@@ -1,7 +1,7 @@
 // M0 — seedable RNG is deterministic under a seed and resets to Math.random.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setSeed, rand, randInt } from '../js/data.js';
+import { setSeed, rand, randInt } from '../data/index.js';
 
 test('rng: same seed produces same stream', () => {
   setSeed(42);

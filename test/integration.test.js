@@ -12,9 +12,9 @@ globalThis.localStorage = {
   clear() { this._s = {}; },
 };
 
-const { setSeed } = await import('../js/data.js');
-const game = await import('../js/game.js');
-const { query, initStore } = await import('../js/store.js');
+const { setSeed } = await import('../data/index.js');
+const game = await import('../engine/game.js');
+const { query, initStore } = await import('../engine/store.js');
 
 function freshWorld(seed = 1234) {
   setSeed(seed);
@@ -87,6 +87,9 @@ test('goal clock filled → skip remaining phases to REBOOT (§5.4)', () => {
 
 test('BREACH danger clock filled → forces a FAULT into the arc (§5.3)', () => {
   const v = freshWorld(5);
+  // Use a crit='goal' culture so a crit during resolution can't buy back the danger tick
+  // (determinist/archivist would), isolating the danger-completion behavior under test.
+  v.culture = 'stochast';
   v.mission.phase = 'BREACH';
   v.mission.target = 999;
   v.mission.arc = { phases: ['BREACH', 'CORE', 'REBOOT'], phase_index: 0 };

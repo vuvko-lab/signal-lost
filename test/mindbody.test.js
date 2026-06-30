@@ -9,10 +9,10 @@ globalThis.localStorage = {
 };
 let _t = 0; globalThis.Date.now = () => (_t += 1000);
 
-const { setSeed } = await import('../js/data.js');
-const game = await import('../js/game.js');
-const { initStore, transact } = await import('../js/store.js');
-const sift = await import('../js/sift.js');
+const { setSeed } = await import('../data/index.js');
+const game = await import('../engine/game.js');
+const { initStore, transact } = await import('../engine/store.js');
+const sift = await import('../engine/sift.js');
 
 beforeEach(() => { setSeed(5); game.clearSave(); });
 

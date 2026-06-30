@@ -58,7 +58,7 @@ const JUDGE_MODELS = PROVIDERS.deepinfra ? [
 // ============================================================
 // EXTRACT GAME DATA
 // ============================================================
-const dataPath = join(ROOT, 'js/data.js');
+const dataPath = join(ROOT, 'data/index.js');
 const dataSource = readFileSync(dataPath, 'utf8');
 
 function extractArray(name) {

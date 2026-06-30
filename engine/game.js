@@ -14,7 +14,7 @@ import {
   PHASE_OUTCOME_TEMPLATES, CONSEQUENCE_PHRASES, DANGER_CLOCK_NAMES, GOAL_CLOCK_NAMES,
   CULTURE_STANCE, CHASSIS_APPROACH,
   DECAY_NOUNS, ELEGIAC_CLOSES, RUIN_PLACES, PD_ARTIFACTS, sparkOracle,
-} from './data.js';
+} from '../data/index.js';
 import { resolveAction, gradedRoll } from './resolve.js';
 import {
   createClock, isComplete, advanceGoal, advanceDanger, buyback,

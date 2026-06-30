@@ -1,12 +1,12 @@
 // M1 — BitD position×effect resolution engine (design §4).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setSeed } from '../js/data.js';
+import { setSeed } from '../data/index.js';
 import {
   gradedRoll, bucketPosition, computeExposure, computeEffect,
   deriveConsequence, decideResist, applyResistance, chooseApproach,
   approachWeights, resolveAction, goalTicks, tradePositionEffect,
-} from '../js/resolve.js';
+} from '../engine/resolve.js';
 
 function vessel(over = {}) {
   return {
