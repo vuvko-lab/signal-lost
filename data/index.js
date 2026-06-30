@@ -7,6 +7,7 @@ export * from './cultures.js';
 export * from './descriptions.js';
 export * from './inject.js';
 export * from './loot.js';
+export * from './patterns-text.js';
 export * from './pd.js';
 export * from './phenomena.js';
 export * from './rules.js';

@@ -11,8 +11,29 @@
 //   impression   { kind:'impression', source, target, value, cause_event_id }
 
 import { db, transact, query, ds } from './store.js';
-import { pick } from '../data/index.js';
+import { pick, PATTERN_TEMPLATES } from '../data/index.js';
 import { PATTERNS, FORESHADOWS } from './patterns.js';
+
+// Fill a pattern microstory template (data/patterns-text.js) with a match's fields, using the
+// same {tag} convention as the rest of the content. actor/target resolve to designations;
+// rating is uppercased. Unknown tags collapse to '' so a template never leaks a raw {tag}.
+function fillPatternTemplate(template, m, ctx) {
+  const vars = {
+    actor: ctx.nameOf(m.actor), target: ctx.nameOf(m.target),
+    rating: m.rating ? String(m.rating).toUpperCase() : '',
+    phase: m.phase || '', culture: m.culture || '',
+    count: m.count ?? '', bodies: m.bodies ?? '', clock: m.clock || '',
+  };
+  return template.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? vars[k] : ''));
+}
+
+// Render a pattern's microstory: pick one of its templates (variety) and fill it. Falls back
+// to the pattern id if no prose is registered, so a missing template is visible, not silent.
+function renderMicrostory(patternId, m, ctx) {
+  const templates = PATTERN_TEMPLATES[patternId];
+  if (!templates || !templates.length) return `[${patternId}]`;
+  return fillPatternTemplate(pick(templates), m, ctx);
+}
 
 // --- relationships & impressions (§6.2) -------------------------------------
 
@@ -119,15 +140,12 @@ function runPatternSet(set, ctx, kind) {
     try {
       const found = pattern.detect(ctx) || [];
       for (const m of found) {
-        // Pattern-attached templates (§8): pick among variants for narrative variety, else
-        // fall back to the single microstory(). Variants are (m, ctx) => string.
-        const render = pattern.variants?.length ? pick(pattern.variants) : pattern.microstory;
         matches.push({
           pattern: pattern.id,
           kind,
           actor: m.actor || null,
           target: m.target || null,
-          text: render(m, ctx),
+          text: renderMicrostory(pattern.id, m, ctx),  // prose from data/patterns-text.js (§8/#1)
           spawn: pattern.on_match ? pattern.on_match(m, ctx) : null,
           surprise: m.surprise ?? pattern.surprise ?? 1,
         });
