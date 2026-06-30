@@ -320,6 +320,7 @@ function buildAgent() {
     body_node: zone.label,   // PhysicalGraph node the body occupies (§13.2)
     infomorph: false,        // true when bodiless on the mesh (§14.4)
     mesh_presence: null,     // MeshGraph node when an infomorph
+    implants: [],            // body-installed skill augments — lost with the body (§14.3)
     body_count: 1,           // how many chassis this mind has worn (Lineage, §14.6)
     transfers: 0,            // successful egocasts (Revenant/Theseus, §14.6)
     sleeve_countdown: 0,     // ticks until an infomorph finds a chassis
@@ -1213,6 +1214,15 @@ function handleBodyDeath(vessel) {
 // An infomorph seeks and sleeves a new chassis (§14.4). Resets the BODY; the MIND persists.
 function sleeveIntoChassis(vessel) {
   state.event_seq = (state.event_seq || 0) + 1;
+  // The old body is gone — its implants are lost with it (§14.3). Skill bonuses they granted
+  // unwind; the mind's innate ratings remain (min 1).
+  let lostImplants = 0;
+  for (const imp of vessel.implants || []) {
+    if (imp.skill && vessel.skills) vessel.skills[imp.skill] = Math.max(1, (vessel.skills[imp.skill] || 1) - imp.bonus);
+    lostImplants++;
+  }
+  vessel.implants = [];
+  vessel.inventory = (vessel.inventory || []).filter(it => !(it.skill && it.bonus));  // implants gone with the body
   vessel.chassis = { size: pick(CHASSIS_SIZES), locomotion: pick(CHASSIS_LOCOMOTION), type: pick(CHASSIS_TYPES) };
   vessel.integrity = randInt(5, 8);
   vessel.energy = 10;
@@ -1222,8 +1232,9 @@ function sleeveIntoChassis(vessel) {
   vessel.body_count = (vessel.body_count || 1) + 1;
   transact([{ ':db/id': -1, kind: 'event', type: 'sleeve', t: state.event_seq,
     actor: vessel.id, body_count: vessel.body_count, culture: vessel.culture, zone: vessel.location || '' }]);
+  const implantNote = lostImplants > 0 ? ` ${lostImplants} implant(s) lost with the old chassis.` : '';
   const entry = { time: formatTime(Date.now()),
-    text: `[SLEEVE] ${vessel.designation} sleeves a salvaged ${vessel.chassis.type} chassis — body #${vessel.body_count}. The mind wears new hardware; the memory is unchanged.`,
+    text: `[SLEEVE] ${vessel.designation} sleeves a salvaged ${vessel.chassis.type} chassis — body #${vessel.body_count}. The mind wears new hardware; the memory is unchanged.${implantNote}`,
     phase: vessel.mission.phase, isEvent: true };
   vessel.log.push(entry);
   if (onLogEntry) onLogEntry(vessel.id, entry);
@@ -1358,8 +1369,10 @@ export function tick(vessel) {
       const item = pick(available);
       vessel.inventory.push(item);
       if (item.skill && item.bonus && vessel.skills) {
-        // Skill item — apply bonus and narrate
+        // Skill item — installed as a body implant (lost with the body unless salvaged, §14.3).
         vessel.skills[item.skill] = (vessel.skills[item.skill] || 1) + item.bonus;
+        if (!vessel.implants) vessel.implants = [];
+        vessel.implants.push({ name: item.name, skill: item.skill, bonus: item.bonus });
         const lootContexts = [
           `Salvaged ${item.name} from wreckage. ${item.desc}. Integrated — ${item.skill.toUpperCase()} now ${vessel.skills[item.skill]}.`,
           `Found ${item.name} wedged in a collapsed panel. ${item.desc}. ${item.skill.toUpperCase()} +${item.bonus}. Field-tested: operational.`,

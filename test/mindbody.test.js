@@ -60,6 +60,20 @@ test('an infomorph sleeves a fresh chassis, keeping its memory', () => {
   assert.ok(sift.getCharge(v.id, 'TRAITOR') < 0, 'memory persisted across bodies');
 });
 
+test('body implants are lost when the mind sleeves a new chassis (§14.3)', () => {
+  const { st, v } = lone('archivist', 5);
+  // Install a hardware implant (+2 actuation), boosting the body skill.
+  v.skills.hardware = 1;
+  v.implants = [{ name: 'servo actuators', skill: 'hardware', bonus: 2 }];
+  v.skills.hardware = 3; // base 1 + implant 2
+  v.integrity = 0;
+  game.tick(v);            // egocast → infomorph
+  v.sleeve_countdown = 1;
+  game.tick(v);            // sleeve → implant lost
+  assert.equal(v.implants.length, 0, 'implants gone with the old body');
+  assert.equal(v.skills.hardware, 1, 'the implant bonus unwound to the innate rating');
+});
+
 test('forgetWeakestImpression drops the least-charged memory first', () => {
   initStore();
   sift.addImpression('M', 'weak', -1, 1);
