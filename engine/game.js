@@ -68,6 +68,11 @@ function getTickDelay(vessel) {
 // now lives inside resolvePhase. The tools/ harnesses keep their own standalone copies.
 
 let state = null;
+// Offline-tooling hook: when set to a {phase:[templates]} map, generateLogText draws the phase
+// pool from it instead of PHASE_TEMPLATES — lets template-tournament score a candidate pool on
+// the real engine (redesign #3). Always null in the shipped game.
+let _narrationPool = null;
+export function setNarrationPool(pool) { _narrationPool = pool || null; }
 let getSpeedMult = () => 1;  // speed multiplier from UI
 let onLogEntry = null;  // callback: (vesselId, entry) => void
 let onPhaseChange = null;  // callback: (vesselId, phase) => void
@@ -556,13 +561,16 @@ function generateLogText(vessel, res = null) {
 
   // Outcome-keyed narration (§8): prefer the (phase × outcome) bucket so the text matches
   // the dice; fall back to the phase pool (and relay pool) when a bucket is absent.
+  // _narrationPool lets offline tooling (template-tournament) evaluate a CANDIDATE phase pool
+  // against the real engine without touching disk — null in normal play.
+  const phasePool = (_narrationPool && _narrationPool[phase]) || PHASE_TEMPLATES[phase];
   let templates = null;
   if (res?.outcome && PHASE_OUTCOME_TEMPLATES[phase]?.[res.outcome]?.length) {
     templates = PHASE_OUTCOME_TEMPLATES[phase][res.outcome];
   } else if (vessel.mission.relay_mission) {
-    templates = RELAY_TEMPLATES[phase] || PHASE_TEMPLATES[phase];
+    templates = RELAY_TEMPLATES[phase] || phasePool;
   } else {
-    templates = PHASE_TEMPLATES[phase];
+    templates = phasePool;
   }
   // Harden against an empty/missing bucket (pre-existing crash mode, see REDESIGN-PLAN).
   if (!templates || templates.length === 0) {

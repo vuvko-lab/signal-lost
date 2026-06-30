@@ -5,8 +5,10 @@
 // Providers: DeepInfra + OpenRouter (free tier)
 
 import { readFileSync, writeFileSync, existsSync } from 'fs';
+import { execSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import { injectTemplate } from './inject.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -686,77 +688,67 @@ async function run() {
     console.log(`\nTo apply: node tools/llm-judge.mjs --apply`);
   }
 
-  // Apply mode: inject new templates and scenes into data.js
+  // Apply mode: inject new templates (via the registry injector) and scenes (into data/scenes.js).
   if (args.includes('--apply')) {
-    let modified = readFileSync(dataPath, 'utf8');
     let applied = 0;
 
-    // Apply template expansions
+    // Template expansions — keys like "PHASE_TEMPLATES.TRAVERSE" map to registry bucket keys.
+    const TABLE_TO_PREFIX = {
+      PHASE_TEMPLATES: 'phase', RELAY_TEMPLATES: 'relay',
+      INTERACTION_TEMPLATES: 'interaction', PHASE_OBJECTIVES: 'objective',
+      PHASE_OUTCOME_TEMPLATES: 'outcome', CONSEQUENCE_PHRASES: 'consequence',
+      PATTERN_TEMPLATES: 'pattern',
+    };
     const expandPath = join(ROOT, 'tools/judge-expansions.json');
     try {
       const expansions = JSON.parse(readFileSync(expandPath, 'utf8'));
       for (const [key, newTemplates] of Object.entries(expansions)) {
-        const [tableName, subKey] = key.split('.');
+        const [tableName, ...rest] = key.split('.');
+        const prefix = TABLE_TO_PREFIX[tableName];
+        if (!prefix) { console.warn(`  unknown table ${tableName}; skipping`); continue; }
+        const bucketKey = `${prefix}/${rest.join('/')}`;  // e.g. PHASE_OUTCOME_TEMPLATES.SIGNAL.partial → outcome/SIGNAL/partial
         for (const template of newTemplates) {
           if (!template.includes('{') && !template.match(/^[A-Z]/)) continue;
-          const clean = template.replace(/'/g, "\\'").trim();
-          if (clean.length < 10) continue;
-
-          const searchKey = subKey.toUpperCase ? subKey : subKey;
-          const pattern = new RegExp(
-            `(${tableName}[\\s\\S]*?${searchKey}:\\s*\\[[^\\]]*?)(\\s*\\])`,
-            'm'
-          );
-          const match = modified.match(pattern);
-          if (match) {
-            modified = modified.replace(pattern, `$1,\n    '${clean}'$2`);
-            applied++;
-          }
+          try { if (injectTemplate(bucketKey, template).applied) applied++; }
+          catch (e) { console.warn(`  skip [${bucketKey}]: ${e.message}`); }
         }
       }
     } catch (e) {
       if (e.code !== 'ENOENT') console.error(`Template apply error: ${e.message}`);
     }
 
-    // Apply scene expansions
+    // Scene expansions are structured objects (not flat strings) → injected into data/scenes.js
+    // by serialising and splicing the phase's scene array, with a node --check rollback.
+    const scenesPath = join(ROOT, 'data', 'scenes.js');
     const scenePath = join(ROOT, 'tools/judge-scene-expansions.json');
     try {
       const sceneExpansions = JSON.parse(readFileSync(scenePath, 'utf8'));
+      let scenesSrc = readFileSync(scenesPath, 'utf8');
+      const original = scenesSrc;
+      let sceneApplied = 0;
       for (const [phase, scenes] of Object.entries(sceneExpansions)) {
         for (const scene of scenes) {
           if (!scene.id || !scene.entries || scene.entries.length < 2) continue;
-          // Serialize the scene as JS object literal
           const varsStr = Object.entries(scene.vars || {}).map(([k, v]) => {
             const opts = v.map(o => `'${o.replace(/'/g, "\\'")}'`).join(', ');
             return `        ${k}: [${opts}],`;
           }).join('\n');
-          const entriesStr = scene.entries.map(e =>
-            `        '${e.replace(/'/g, "\\'")}'`
-          ).join(',\n');
+          const entriesStr = scene.entries.map(e => `        '${e.replace(/'/g, "\\'")}'`).join(',\n');
           const sceneStr = `    {\n      id: '${scene.id}',\n      weight: ${scene.weight || 2},\n      entries: [\n${entriesStr},\n      ],\n      vars: {\n${varsStr}\n      },\n    }`;
-
-          // Find the closing of the phase array in PHASE_SCENES
-          const pattern = new RegExp(
-            `(PHASE_SCENES[\\s\\S]*?${phase}:\\s*\\[[\\s\\S]*?)(\\n  \\])`,
-            'm'
-          );
-          const match = modified.match(pattern);
-          if (match) {
-            modified = modified.replace(pattern, `$1,\n${sceneStr}$2`);
-            applied++;
-          }
+          const pattern = new RegExp(`(PHASE_SCENES[\\s\\S]*?${phase}:\\s*\\[[\\s\\S]*?)(\\n  \\])`, 'm');
+          if (pattern.test(scenesSrc)) { scenesSrc = scenesSrc.replace(pattern, `$1,\n${sceneStr}$2`); sceneApplied++; }
         }
+      }
+      if (sceneApplied > 0) {
+        writeFileSync(scenesPath, scenesSrc);
+        try { execSync(`node --check "${scenesPath}"`, { stdio: 'pipe' }); applied += sceneApplied; }
+        catch (e) { writeFileSync(scenesPath, original); console.error(`Scene apply broke scenes.js; rolled back. ${e.message}`); }
       }
     } catch (e) {
       if (e.code !== 'ENOENT') console.error(`Scene apply error: ${e.message}`);
     }
 
-    if (applied > 0) {
-      writeFileSync(dataPath, modified);
-      console.log(`Applied ${applied} new templates/scenes to data/index.js`);
-    } else {
-      console.log('Nothing to apply.');
-    }
+    console.log(applied > 0 ? `Applied ${applied} new templates/scenes.` : 'Nothing to apply.');
   }
 }
 

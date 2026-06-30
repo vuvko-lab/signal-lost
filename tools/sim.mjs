@@ -18,9 +18,12 @@ const game = await import('../engine/game.js');
 
 // Run one multi-vessel world and return a transcript per connected vessel. A real world means
 // the transcripts show interactions, grudges, surfaced microstories — the emergent game.
-export function generateTranscripts({ count = 5, arcs = 3, seed = 1 } = {}) {
+// `templatePool` (optional {phase:[templates]}): score a CANDIDATE phase pool on the real
+// engine (template-tournament). Restored to normal narration afterward.
+export function generateTranscripts({ count = 5, arcs = 3, seed = 1, templatePool = null } = {}) {
   _t = 0;
   setSeed(seed);
+  game.setNarrationPool(templatePool);
   game.clearSave();
   game.createWorld('OPR-SIM');
   const vessels = [];
@@ -36,12 +39,14 @@ export function generateTranscripts({ count = 5, arcs = 3, seed = 1 } = {}) {
     if (ticks % 15 === 0) game.checkGlobalEvent();
   }
 
-  return vessels.map(v => ({
+  const result = vessels.map(v => ({
     culture: v.culture,
     designation: v.designation,
     transcript: formatTranscript(v),
     logCount: v.log.length,
   }));
+  game.setNarrationPool(null);  // restore normal narration
+  return result;
 }
 
 // Single isolated vessel of a given culture (no interactions) — for callers that want one
