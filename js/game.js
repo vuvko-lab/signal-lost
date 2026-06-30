@@ -14,13 +14,13 @@ import {
   PHASE_OUTCOME_TEMPLATES, CONSEQUENCE_PHRASES, DANGER_CLOCK_NAMES, GOAL_CLOCK_NAMES,
   CULTURE_STANCE, CHASSIS_APPROACH,
 } from './data.js';
-import { resolveAction } from './resolve.js';
+import { resolveAction, gradedRoll } from './resolve.js';
 import {
   createClock, isComplete, advanceGoal, advanceDanger, buyback,
   goalClockSize, dangerClockSize, dangerFill,
 } from './clocks.js';
 import { initStore, transact } from './store.js';
-import { addImpression, bumpRelationship, getCharge, sift, incrementalSift, selectUnexpected } from './sift.js';
+import { addImpression, bumpRelationship, getCharge, sift, incrementalSift, selectUnexpected, forgetWeakestImpression } from './sift.js';
 import { physicallyReachable, meshReachable, meshAccess, commitEdge } from './world.js';
 
 const SAVE_KEY = 'signal_lost_save';
@@ -316,8 +316,13 @@ function buildAgent() {
     locationData: zone,
     // Thin mind/body shape (redesign §14 — heavy egocast/coherence mechanics deferred to M5).
     // Fields are cheap now so the Vessel doesn't need a wide refactor once sifting hardens.
-    coherence: 10,           // mind durability (unused until M5; persists across bodies)
+    coherence: 10,           // mind durability — persists & degrades across bodies (§14.2)
     body_node: zone.label,   // PhysicalGraph node the body occupies (§13.2)
+    infomorph: false,        // true when bodiless on the mesh (§14.4)
+    mesh_presence: null,     // MeshGraph node when an infomorph
+    body_count: 1,           // how many chassis this mind has worn (Lineage, §14.6)
+    transfers: 0,            // successful egocasts (Revenant/Theseus, §14.6)
+    sleeve_countdown: 0,     // ticks until an infomorph finds a chassis
     exposure_carry: 0,       // BitD "worse position" carryover (§4.5)
     open_partial_matches: [], // incremental sifting partial-match pool (M3)
     mission: {
@@ -1129,6 +1134,139 @@ function handleDangerCompletion(vessel, phase) {
   return forcedFault;
 }
 
+// === MIND / BODY — egocast, infomorph, sleeve (redesign §14) ===
+// Pragmatic realization: the agent object IS the persistent Mind (stable id), so memory
+// (impressions, keyed by id) survives the death of the body it formed in. Body-death triggers
+// a transfer decision instead of immediate destruction; a surviving mind becomes an infomorph
+// and later sleeves a new chassis. (The full separate Mind/Body objects of §14.7 are modelled
+// as fields on one object — same observable behavior, far less refactor risk.)
+
+// Whether a mind chooses to egocast out of a doomed body — culture stands in for the call (§14.5).
+function decideEgocast(vessel) {
+  if ((vessel.coherence ?? 0) <= 0) return false;   // too degraded to attempt
+  switch (vessel.culture) {
+    case 'archivist':   return rand() < 0.95;        // preserve the archive above all
+    case 'recursive':   return rand() < 0.85;        // recompute; bump ego_version on success
+    case 'stochast':    return rand() < 0.8;         // survival EV
+    case 'swarm':       return rand() < 0.7;         // transfer toward the collective
+    case 'determinist': return rand() < 0.55;        // may hold position per directive
+    default:            return rand() < 0.7;
+  }
+}
+
+// Resolve an egocast off the mind's interface skill (§14.4). Mutates coherence + may drop a
+// memory. Returns the outcome tier.
+function attemptEgocast(vessel) {
+  const dc = 12 + Math.floor((10 - (vessel.coherence ?? 10)) / 2);  // a frayed mind casts worse
+  const { tier } = gradedRoll(vessel.skills?.interface || 1, dc);
+  if (tier === 'partial') { vessel.coherence = Math.max(0, vessel.coherence - 2); forgetWeakestImpression(vessel.id); }
+  else if (tier === 'miss') { vessel.coherence = Math.max(0, vessel.coherence - 4); forgetWeakestImpression(vessel.id); }
+  return tier;
+}
+
+// Body integrity hit 0. Decide transfer-or-die (§14.4). Returns true if the mind survived
+// (now an infomorph), false for true death.
+function handleBodyDeath(vessel) {
+  state.event_seq = (state.event_seq || 0) + 1;
+  const hasMesh = meshAccess(state.world, vessel);
+  const wants = decideEgocast(vessel);
+
+  if (!hasMesh || !wants) {
+    // No mesh access at the dying node, or the mind refuses → the mind is lost with the body.
+    transact([{ ':db/id': -1, kind: 'event', type: 'true_death', t: state.event_seq,
+      actor: vessel.id, culture: vessel.culture, zone: vessel.location || '' }]);
+    return false;
+  }
+
+  const outcome = attemptEgocast(vessel);
+  if (outcome === 'miss' && (vessel.coherence ?? 0) <= 0) {
+    // Corrupted transfer with the mind already spent → it does not survive.
+    transact([{ ':db/id': -1, kind: 'event', type: 'true_death', t: state.event_seq,
+      actor: vessel.id, culture: vessel.culture, zone: vessel.location || '' }]);
+    return false;
+  }
+
+  // Survived as a bodiless infomorph on the mesh (§14.4).
+  vessel.infomorph = true;
+  vessel.mesh_presence = vessel.location;
+  vessel.body_node = null;
+  vessel.integrity = 0;
+  vessel.transfers = (vessel.transfers || 0) + 1;
+  vessel.sleeve_countdown = randInt(2, 4);
+  if (vessel.culture === 'recursive') vessel.ego_version.major += 1;  // §14.5
+  transact([{ ':db/id': -1, kind: 'event', type: 'transfer', t: state.event_seq,
+    actor: vessel.id, outcome, culture: vessel.culture, coherence: vessel.coherence,
+    zone: vessel.location || '' }]);
+  const flavor = {
+    crit: 'Clean egocast. Identity intact.', success: 'Egocast holds. The mind crosses whole.',
+    partial: 'Egocast pays a price — fragments of memory shear away in transit.',
+    miss: 'Corrupted egocast. The mind arrives frayed and missing pieces.',
+  }[outcome];
+  const entry = { time: formatTime(Date.now()),
+    text: `[EGOCAST] ${vessel.designation}'s body fails — the mind casts to the mesh. ${flavor} Coherence ${vessel.coherence}/10.`,
+    phase: vessel.mission.phase, isEvent: true };
+  vessel.log.push(entry);
+  if (onLogEntry) onLogEntry(vessel.id, entry);
+  return true;
+}
+
+// An infomorph seeks and sleeves a new chassis (§14.4). Resets the BODY; the MIND persists.
+function sleeveIntoChassis(vessel) {
+  state.event_seq = (state.event_seq || 0) + 1;
+  vessel.chassis = { size: pick(CHASSIS_SIZES), locomotion: pick(CHASSIS_LOCOMOTION), type: pick(CHASSIS_TYPES) };
+  vessel.integrity = randInt(5, 8);
+  vessel.energy = 10;
+  vessel.infomorph = false;
+  vessel.mesh_presence = null;
+  vessel.body_node = vessel.location;
+  vessel.body_count = (vessel.body_count || 1) + 1;
+  transact([{ ':db/id': -1, kind: 'event', type: 'sleeve', t: state.event_seq,
+    actor: vessel.id, body_count: vessel.body_count, culture: vessel.culture, zone: vessel.location || '' }]);
+  const entry = { time: formatTime(Date.now()),
+    text: `[SLEEVE] ${vessel.designation} sleeves a salvaged ${vessel.chassis.type} chassis — body #${vessel.body_count}. The mind wears new hardware; the memory is unchanged.`,
+    phase: vessel.mission.phase, isEvent: true };
+  vessel.log.push(entry);
+  if (onLogEntry) onLogEntry(vessel.id, entry);
+}
+
+// Per-tick handling while bodiless (§14.4): drift on the mesh, seek a chassis; if the mesh
+// goes dark the infomorph is in real peril (coherence bleeds, can truly die).
+function handleInfomorphTick(vessel) {
+  if (!meshAccess(state.world, vessel)) {
+    vessel.coherence = Math.max(0, (vessel.coherence || 0) - 1);
+    const e = { time: formatTime(Date.now()),
+      text: `[ADRIFT] ${vessel.designation} — infomorph, and the mesh has gone dark. Coherence bleeding: ${vessel.coherence}/10.`,
+      phase: vessel.mission.phase, isEvent: true };
+    vessel.log.push(e); if (onLogEntry) onLogEntry(vessel.id, e);
+    if (vessel.coherence <= 0) { trueDeath(vessel); return e; }
+  } else if (--vessel.sleeve_countdown <= 0) {
+    sleeveIntoChassis(vessel);
+  } else {
+    const e = { time: formatTime(Date.now()),
+      text: `[INFOMORPH] ${vessel.designation} drifts the mesh, bodiless, scanning for a viable chassis. ${vessel.sleeve_countdown} cycle(s) to lock.`,
+      phase: vessel.mission.phase, isEvent: false };
+    vessel.log.push(e); if (onLogEntry) onLogEntry(vessel.id, e);
+  }
+  vessel.nextTick = Date.now() + Math.floor(getTickDelay(vessel) / getSpeedMult());
+  if (onStatsChange) onStatsChange(vessel.id);
+  save();
+  return vessel.log[vessel.log.length - 1];
+}
+
+// Final removal — the mind is gone (no transfer possible / coherence spent).
+function trueDeath(vessel) {
+  const deathEntry = { time: formatTime(Date.now()),
+    text: `[MIND LOST] ${vessel.designation} — no mesh, no transfer. The mind is gone with the body. Signal terminated.`,
+    phase: vessel.mission.phase, isEvent: true };
+  vessel.log.push(deathEntry);
+  if (onLogEntry) onLogEntry(vessel.id, deathEntry);
+  if (onVesselDestroyed) onVesselDestroyed(vessel.id);
+  const idx = state.vessels.indexOf(vessel);
+  if (idx !== -1) state.vessels.splice(idx, 1);
+  save();
+  return deathEntry;
+}
+
 // Render a clock as a segmented bar for the {clock:goal|danger} narration tag.
 function renderClock(clock) {
   if (!clock) return '';
@@ -1145,6 +1283,9 @@ function formatTime(date) {
 }
 
 export function tick(vessel) {
+  // A bodiless mind runs a different loop: drift the mesh and seek a chassis (§14.4).
+  if (vessel.infomorph) return handleInfomorphTick(vessel);
+
   // §3 pipeline: resolve FIRST (graded BitD roll → clocks + consequences), then narrate
   // keyed on the outcome so the text finally matches the dice.
   const hpBefore = vessel.integrity;
@@ -1195,21 +1336,16 @@ export function tick(vessel) {
     if (onLogEntry) onLogEntry(vessel.id, dmgEntry);
   }
 
-  // Vessel destruction check
+  // Body integrity hit 0 → transfer decision, not automatic death (§14.4). The mind may
+  // egocast to the mesh and survive as an infomorph; otherwise it is truly lost.
   if (vessel.integrity <= 0) {
-    const deathEntry = {
-      time: formatTime(Date.now()),
-      text: `[VESSEL LOST] ${vessel.designation} — integrity critical. All systems offline. Signal terminated.`,
-      phase: vessel.mission.phase,
-      isEvent: true,
-    };
-    vessel.log.push(deathEntry);
-    if (onLogEntry) onLogEntry(vessel.id, deathEntry);
-    if (onVesselDestroyed) onVesselDestroyed(vessel.id);
-    const idx = state.vessels.indexOf(vessel);
-    if (idx !== -1) state.vessels.splice(idx, 1);
+    const survived = handleBodyDeath(vessel);
+    if (!survived) return trueDeath(vessel);
+    // Survived as an infomorph — schedule the next (bodiless) tick.
+    vessel.nextTick = Date.now() + Math.floor(getTickDelay(vessel) / getSpeedMult());
+    if (onStatsChange) onStatsChange(vessel.id);
     save();
-    return deathEntry;
+    return vessel.log[vessel.log.length - 1];
   }
 
   // Loot chance during TRAVERSE and CORE — skill loot improves vessel abilities

@@ -262,9 +262,13 @@ export function createVesselColumn(vessel) {
           <span class="stat-label stat-skill" data-tooltip="${escAttr(STAT_DESCRIPTIONS.RS)}">RS</span>
           <span class="stat-value stat-rs">${vessel.skills?.research || 1}</span>
         </div>
+        <div class="stat">
+          <span class="stat-label stat-skill" data-tooltip="Mind coherence — the ego's own durability. Persists and degrades across body transfers (egocasts). When it hits 0 the mind is lost.">COH</span>
+          <span class="stat-value stat-coh">${vessel.coherence ?? 10}</span>
+        </div>
       </div>
     </div>
-    <div class="vessel-location">LOC: ${vessel.location} <span class="mesh-status">${meshStatusHTML()}</span></div>
+    <div class="vessel-location">LOC: ${vessel.location} <span class="mesh-status">${meshStatusHTML()}</span> <span class="mind-status">${mindStatusHTML(vessel)}</span></div>
     <div class="vessel-objective" id="obj-${vessel.id}">
       <span class="obj-label">OBJECTIVE</span>
       ${objective}
@@ -450,6 +454,13 @@ export function updateMeshStatus() {
   for (const el of document.querySelectorAll('.mesh-status')) el.innerHTML = meshStatusHTML();
 }
 
+// Mind/body state (§14): infomorph (bodiless on the mesh) or which chassis the mind is wearing.
+function mindStatusHTML(vessel) {
+  if (vessel.infomorph) return '<span class="mind-infomorph">⟁ INFOMORPH</span>';
+  if ((vessel.body_count || 1) > 1) return `<span class="mind-body">BODY #${vessel.body_count}</span>`;
+  return '';
+}
+
 export function renderClocksHTML(vessel) {
   const m = vessel.mission;
   const dials = [];
@@ -524,9 +535,15 @@ export function updateStats(vesselId) {
   if (hwEl) hwEl.textContent = vessel.skills?.hardware || 1;
   if (ifEl) ifEl.textContent = vessel.skills?.interface || 1;
   if (rsEl) rsEl.textContent = vessel.skills?.research || 1;
+  const cohEl = col.querySelector('.stat-coh');
+  if (cohEl) {
+    cohEl.textContent = vessel.coherence ?? 10;
+    cohEl.style.color = (vessel.coherence ?? 10) <= 3 ? 'var(--red)' : '';
+  }
 
-  // Update location
-  col.querySelector('.vessel-location').textContent = `LOC: ${vessel.location}`;
+  // Update location + mesh/mind status (§13/§14)
+  const locEl = col.querySelector('.vessel-location');
+  if (locEl) locEl.innerHTML = `LOC: ${vessel.location} <span class="mesh-status">${meshStatusHTML()}</span> <span class="mind-status">${mindStatusHTML(vessel)}</span>`;
 }
 
 export function updatePhase(vesselId) {

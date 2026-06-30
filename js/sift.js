@@ -69,6 +69,21 @@ export function hasGrudge(source, target) {
   return getCharge(source, target) < 0;
 }
 
+// Memory loss (§14.4): a degraded egocast drops the mind's *least-charged* impression — the
+// strongest grudges/bonds are the last to go. Returns the forgotten value, or null.
+export function forgetWeakestImpression(source) {
+  const rows = ds.q(
+    '[:find ?e ?v ?t :in $ ?s :where [?e "kind" "impression"] [?e "source" ?s] [?e "value" ?v] [?e "target" ?t]]',
+    db(), source,
+  );
+  if (!rows.length) return null;
+  rows.sort((a, b) => Math.abs(a[1]) - Math.abs(b[1]));
+  const [eid, value, target] = rows[0];
+  transact([[':db/retractEntity', eid]]);
+  bumpRelationship(source, target, -value);  // remove its contribution to the cached charge
+  return value;
+}
+
 // --- retrospective sifting (§7.2) -------------------------------------------
 
 // Run all patterns over the current store. Returns matched microstories:

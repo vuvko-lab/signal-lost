@@ -478,6 +478,11 @@ html, body {
 .mesh-regional { color: var(--amber); }
 .mesh-isolated { color: var(--red); }
 
+/* Mind/body state (§14) */
+.mind-status { font-size: 0.85em; margin-left: 4px; font-family: var(--font-ui); }
+.mind-infomorph { color: var(--purple); text-shadow: 0 0 4px var(--purple); }
+.mind-body { color: var(--cyan); }
+
 /* === Outcome badge + tint on resolved log entries (§8) === */
 .outcome-badge {
   font-family: var(--font-ui);
