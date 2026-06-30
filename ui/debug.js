@@ -72,29 +72,65 @@ function renderLocations(state) {
     <p class="dbg-edges">${edges.length ? edges.join(' · ') : 'none committed yet — bodies have not moved'}</p>`;
 }
 
+// Culture → node colour for the connectivity graph.
+const CULTURE_COLOR = {
+  determinist: '#00ff41', stochast: '#00e5ff', swarm: '#ffb000',
+  recursive: '#b060ff', archivist: '#9aa0a6',
+};
+
 function renderMesh(state) {
   const sat = state.world.satellite_health ?? 0;
   const mode = sat <= 0 ? 'DARK (no mesh)' : sat >= 4 ? 'GLOBAL (full backbone)' : 'REGIONAL (partitioned by zone type)';
   const agents = allAgents(state).map(a => a.v);
-  const rows = agents.map(v => {
+  const n = agents.length;
+
+  // Lay the agents out on a circle (deterministic, no physics needed for ≤~12 nodes).
+  const W = 760, H = 460, cx = W / 2, cy = H / 2 + 6, R = Math.min(W, H) / 2 - 70;
+  const pos = agents.map((v, i) => {
+    const a = (2 * Math.PI * i) / Math.max(1, n) - Math.PI / 2;
+    return { v, x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) };
+  });
+  const byId = new Map(pos.map(p => [p.v.id, p]));
+
+  // Edges: physical (green, solid) and mesh (cyan, thin) for each unordered reachable pair.
+  const edges = [];
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const a = agents[i], b = agents[j];
+      const pa = byId.get(a.id), pb = byId.get(b.id);
+      if (meshReachable(state.world, a, b)) {
+        edges.push(`<line x1="${pa.x.toFixed(1)}" y1="${pa.y.toFixed(1)}" x2="${pb.x.toFixed(1)}" y2="${pb.y.toFixed(1)}" stroke="#00e5ff" stroke-width="1" stroke-opacity="0.35"/>`);
+      }
+      if (!a.infomorph && !b.infomorph && physicallyReachable(state.world, a.location, b.location)) {
+        edges.push(`<line x1="${pa.x.toFixed(1)}" y1="${pa.y.toFixed(1)}" x2="${pb.x.toFixed(1)}" y2="${pb.y.toFixed(1)}" stroke="#00ff41" stroke-width="2" stroke-opacity="0.6"/>`);
+      }
+    }
+  }
+
+  // Nodes: ring colour = culture; isolated (no mesh) gets a red halo; infomorphs are diamonds.
+  const nodes = pos.map(({ v, x, y }) => {
+    const col = CULTURE_COLOR[v.culture] || '#00ff41';
     const access = meshAccess(state.world, v);
-    const meshPeers = agents.filter(o => o !== v && meshReachable(state.world, v, o)).map(o => o.designation);
-    const physPeers = agents.filter(o => o !== v && !o.infomorph && !v.infomorph && physicallyReachable(state.world, v.location, o.location)).map(o => o.designation);
-    return `<tr class="${access ? '' : 'dbg-isolated'}">
-      <td>${esc(v.designation)}</td>
-      <td>${v.infomorph ? 'infomorph' : esc(v.location)}</td>
-      <td>${access ? '✓' : '✗ dark'}</td>
-      <td class="dbg-names">${esc(meshPeers.join(', ') || '—')}</td>
-      <td class="dbg-names">${esc(physPeers.join(', ') || '—')}</td>
-    </tr>`;
+    const halo = access ? '' : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11" fill="none" stroke="#ff3333" stroke-width="1.5"/>`;
+    const shape = v.infomorph
+      ? `<rect x="${(x - 6).toFixed(1)}" y="${(y - 6).toFixed(1)}" width="12" height="12" transform="rotate(45 ${x.toFixed(1)} ${y.toFixed(1)})" fill="#b060ff" stroke="#0a0a0f"/>`
+      : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="${col}" stroke="#0a0a0f"/>`;
+    const label = `<text x="${x.toFixed(1)}" y="${(y - 12).toFixed(1)}" fill="${col}" font-size="11" text-anchor="middle" font-family="monospace">${esc(v.designation)}</text>`;
+    const loc = `<text x="${x.toFixed(1)}" y="${(y + 20).toFixed(1)}" fill="#337a33" font-size="9" text-anchor="middle" font-family="monospace">${esc(v.infomorph ? '(mesh)' : v.location)}</text>`;
+    return halo + shape + label + loc;
   }).join('');
-  const infomorphs = agents.filter(v => v.infomorph).map(v => v.designation);
+
+  const svg = `<svg class="dbg-graph" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+    <g>${edges.join('')}</g><g>${nodes}</g></svg>`;
+
   return `<p class="dbg-subhead">SATELLITE BACKBONE: ${sat}/5 — ${mode}</p>
-    <table class="dbg-table">
-      <thead><tr><th>AGENT</th><th>NODE</th><th>MESH</th><th>MESH-REACHABLE</th><th>PHYSICALLY-REACHABLE</th></tr></thead>
-      <tbody>${rows}</tbody></table>
-    <p class="dbg-note">Infomorphs (bodiless, on the mesh): ${infomorphs.length ? esc(infomorphs.join(', ')) : 'none'}.
-      Mesh reachability is computed from the satellite backbone; physical from traversed/adjacent routes.</p>`;
+    ${svg}
+    <p class="dbg-note">
+      <span style="color:#00ff41">━</span> physical (co-located / adjacent route) ·
+      <span style="color:#00e5ff">─</span> mesh (computed from the satellite backbone) ·
+      node colour = culture · <span style="color:#ff3333">◯</span> red halo = mesh-isolated ·
+      <span style="color:#b060ff">◆</span> infomorph (bodiless, on the mesh).
+      Watch the mesh links thin out as the satellite degrades.</p>`;
 }
 
 const TABS = {
