@@ -11,7 +11,15 @@ import {
   INJECT_MANIFESTATIONS, INJECT_RELAY_MANIFESTATIONS,
   PHASE_SCENES,
   CREATURES, VEHICLES, STRUCTURES, FOUND_MESSAGES,
+  PHASE_OUTCOME_TEMPLATES, CONSEQUENCE_PHRASES, DANGER_CLOCK_NAMES, GOAL_CLOCK_NAMES,
+  CULTURE_STANCE, CHASSIS_APPROACH,
 } from './data.js';
+import { resolveAction } from './resolve.js';
+import {
+  createClock, isComplete, advanceGoal, advanceDanger, buyback,
+  goalClockSize, dangerClockSize, dangerFill,
+} from './clocks.js';
+import { initStore, transact } from './store.js';
 
 const SAVE_KEY = 'signal_lost_save';
 
@@ -51,56 +59,10 @@ function getTickDelay(vessel) {
   return Math.max(3, delay) * 1000;
 }
 
-// Skill check: uses the best of the listed skills against difficulty
-// Higher skill = better chance. Difficulty scales with arc_count.
-function skillCheck(vessel, skillNames, baseDifficulty) {
-  const skills = vessel.skills || {};
-  // Use the highest relevant skill
-  const best = Array.isArray(skillNames)
-    ? Math.max(...skillNames.map(s => skills[s] || 1))
-    : (skills[skillNames] || 1);
-  const arcBonus = Math.floor((vessel.mission.arc_count || 0) / 3);
-  const difficulty = baseDifficulty + arcBonus;
-  return (randInt(1, 20) + best) >= difficulty;
-}
-
-// Stat changes per phase tick — multiple skills can apply per phase
-const PHASE_EFFECTS = {
-  IDLE:     (v) => { v.energy = Math.min(10, v.energy + 1); },
-  SIGNAL:   (v) => {
-    // Interface or research helps detect signals — failure wastes energy
-    if (!skillCheck(v, ['interface', 'research'], 10)) {
-      v.energy = Math.max(0, v.energy - 1);
-    }
-  },
-  TRAVERSE: (v) => {
-    // Research or hardware helps navigate terrain
-    if (!skillCheck(v, ['research', 'hardware'], 10)) {
-      v.energy = Math.max(0, v.energy - 1);
-    }
-  },
-  BREACH:   (v) => {
-    // Hardware or interface helps bypass security
-    if (Math.random() < 0.3 && !skillCheck(v, ['hardware', 'interface'], 12)) {
-      v.integrity = Math.max(0, v.integrity - 1);
-    }
-  },
-  FAULT:    (v) => {
-    // Hardware or research helps handle faults
-    const dmg = skillCheck(v, ['hardware', 'research'], 14) ? 1 : randInt(1, 2);
-    v.integrity = Math.max(0, v.integrity - dmg);
-  },
-  CORE:     (v) => {
-    // Interface or research helps process core data
-    if (!skillCheck(v, ['interface', 'research'], 12)) {
-      v.energy = Math.max(0, v.energy - 1);
-    }
-  },
-  REBOOT:   (v) => {
-    v.integrity = Math.min(10, v.integrity + randInt(1, 2));
-    v.energy = Math.min(10, v.energy + randInt(1, 3));
-  },
-};
+// NOTE: the boolean skillCheck and per-phase PHASE_EFFECTS that used to live here were
+// replaced by the BitD graded resolution — see resolvePhase() (which calls resolveAction
+// from js/resolve.js) and the clocks in js/clocks.js. Recovery-phase regen (IDLE/REBOOT)
+// now lives inside resolvePhase. The tools/ harnesses keep their own standalone copies.
 
 let state = null;
 let getSpeedMult = () => 1;  // speed multiplier from UI
@@ -179,7 +141,10 @@ export function createWorld(operatorId) {
       history: [],
     },
     tick_count: 0,
+    event_seq: 0,  // monotonic index for structured Events in the fact store (§6.1)
   };
+
+  initStore();  // stand up the DataScript fact store (history substrate, §7.1)
 
   return state;
 }
@@ -290,6 +255,12 @@ export function createVessel() {
     inventory: [],
     location: zone.label,
     locationData: zone,
+    // Thin mind/body shape (redesign §14 — heavy egocast/coherence mechanics deferred to M5).
+    // Fields are cheap now so the Vessel doesn't need a wide refactor once sifting hardens.
+    coherence: 10,           // mind durability (unused until M5; persists across bodies)
+    body_node: null,         // PhysicalGraph node (world topology lands in M4)
+    exposure_carry: 0,       // BitD "worse position" carryover (§4.5)
+    open_partial_matches: [], // incremental sifting partial-match pool (M3)
     mission: {
       phase: 'IDLE',
       progress: 0,
@@ -299,6 +270,8 @@ export function createVessel() {
       relay_pending: false,
       faction_mission: null,  // { label, zone_type, objective } when on faction priority
       arc: null,  // procedural arc data — generated when entering SIGNAL
+      goal_clock: null,       // BitD goal clock for this mission arc (§5)
+      danger_clocks: {},      // per-phase danger clocks, keyed by phase (§5.3)
     },
     log: [],
     ego_version: { major: randInt(1, 5), minor: 0, patch: 0 },  // for Recursive culture voice
@@ -355,10 +328,21 @@ function generateArc(vessel) {
 
 // === TEMPLATE ENGINE ===
 
-function fillTemplate(template, vessel) {
+function fillTemplate(template, vessel, res = null) {
   const culture = CULTURES[vessel.culture];
 
+  // Redesign §8: tags supplied by the resolved fact. {consequence} renders a phrase for
+  // the surviving consequence type; {clock:goal|danger} renders a segmented dial.
+  const consType = res?.consequence?.type || res?.raw_consequence?.type || null;
+  const consequenceText = consType ? pick(CONSEQUENCE_PHRASES[consType] || ['']) : '';
+
   return template
+    .replace(/\{position\}/g, res?.position || '')
+    .replace(/\{effect\}/g, res?.effect || '')
+    .replace(/\{outcome\}/g, res?.outcome || '')
+    .replace(/\{consequence\}/g, consequenceText)
+    .replace(/\{clock:goal\}/g, renderClock(vessel.mission.goal_clock))
+    .replace(/\{clock:danger\}/g, renderClock(vessel.mission.danger_clocks?.[vessel.mission.phase]))
     .replace(/\{designation\}/g, vessel.designation)
     .replace(/\{culture_speech\}/g, pick(culture.speech))
     .replace(/\{zone\}/g, vessel.location)
@@ -433,7 +417,9 @@ function maybeStartScene(vessel) {
   };
 }
 
-function generateLogText(vessel) {
+function generateLogText(vessel, res = null) {
+  const phase = vessel.mission.phase;
+
   // Scene system: if a scene is active, consume the next entry
   if (vessel.mission.scene && vessel.mission.scene.index < vessel.mission.scene.entries.length) {
     const scene = vessel.mission.scene;
@@ -449,16 +435,26 @@ function generateLogText(vessel) {
       vessel.mission.scene = null;  // scene complete, fall back to random
     }
 
-    const text = fillTemplate(template, vessel);
+    const text = fillTemplate(template, vessel, res);
     return applyFactionVoice(text, vessel.culture, vessel);
   }
 
-  // Standard: pick random template
-  const templates = vessel.mission.relay_mission
-    ? (RELAY_TEMPLATES[vessel.mission.phase] || PHASE_TEMPLATES[vessel.mission.phase])
-    : PHASE_TEMPLATES[vessel.mission.phase];
+  // Outcome-keyed narration (§8): prefer the (phase × outcome) bucket so the text matches
+  // the dice; fall back to the phase pool (and relay pool) when a bucket is absent.
+  let templates = null;
+  if (res?.outcome && PHASE_OUTCOME_TEMPLATES[phase]?.[res.outcome]?.length) {
+    templates = PHASE_OUTCOME_TEMPLATES[phase][res.outcome];
+  } else if (vessel.mission.relay_mission) {
+    templates = RELAY_TEMPLATES[phase] || PHASE_TEMPLATES[phase];
+  } else {
+    templates = PHASE_TEMPLATES[phase];
+  }
+  // Harden against an empty/missing bucket (pre-existing crash mode, see REDESIGN-PLAN).
+  if (!templates || templates.length === 0) {
+    templates = PHASE_TEMPLATES[phase] || PHASE_TEMPLATES.IDLE || ['{designation} holds position.'];
+  }
   const template = pick(templates);
-  const text = fillTemplate(template, vessel);
+  const text = fillTemplate(template, vessel, res);
   return applyFactionVoice(text, vessel.culture, vessel);
 }
 
@@ -760,6 +756,215 @@ function checkInteraction(vessel) {
   if (onLogEntry) onLogEntry(chosen.other.id, mirrorEntry);
 }
 
+// === BitD RESOLUTION INTEGRATION (redesign §3 pipeline, §5, §6) ===
+
+const RESOLVE_PHASES = new Set(['SIGNAL', 'TRAVERSE', 'BREACH', 'FAULT', 'CORE']);
+
+// Ensure this mission arc has a goal clock; danger clocks are created lazily per phase.
+function ensureMissionClocks(vessel) {
+  const m = vessel.mission;
+  if (!m.goal_clock) {
+    const phaseCount = m.arc?.phases?.length || 5;
+    m.goal_clock = createClock({
+      name: pick(GOAL_CLOCK_NAMES),
+      kind: 'goal',
+      size: goalClockSize(m.arc_count, phaseCount),
+      owner: vessel.id,
+    });
+  }
+  if (!m.danger_clocks) m.danger_clocks = {};
+}
+
+function getDangerClock(vessel, phase) {
+  ensureMissionClocks(vessel);
+  const m = vessel.mission;
+  if (!m.danger_clocks[phase]) {
+    m.danger_clocks[phase] = createClock({
+      name: DANGER_CLOCK_NAMES[phase] || 'Hazard',
+      kind: 'danger',
+      size: dangerClockSize(phase),
+      owner: vessel.id,
+    });
+  }
+  return m.danger_clocks[phase];
+}
+
+// All active clocks for this vessel's mission (goal + per-phase danger).
+function missionClocks(vessel) {
+  const m = vessel.mission;
+  const list = [];
+  if (m.goal_clock) list.push(m.goal_clock);
+  if (m.danger_clocks) list.push(...Object.values(m.danger_clocks));
+  return list;
+}
+
+// Does the vessel hold a situational advantage for this phase (§4.3 scale/potency)?
+function computeAdvantage(vessel, phase, rating) {
+  // Chassis matches the obstacle's preferred rating, or a faction-desire alignment.
+  if (CHASSIS_APPROACH[vessel.chassis?.type] === rating) return true;
+  const fm = vessel.mission.faction_mission;
+  if (fm && fm.zone_type && vessel.locationData?.type === fm.zone_type) return true;
+  return false;
+}
+
+// Write a structured Event into the fact store (§6.1). Uncapped, unlike vessel.log.
+function writeEvent(vessel, phase, res, clockDeltas) {
+  state.event_seq = (state.event_seq || 0) + 1;
+  const ev = {
+    ':db/id': -1,
+    kind: 'event',
+    type: 'attempt',
+    t: state.event_seq,
+    actor: vessel.id,
+    phase,
+    action_rating: res.action_rating,
+    position: res.position,
+    effect: res.effect,
+    outcome: res.outcome,
+    margin: res.margin,
+    culture: vessel.culture,
+    zone: vessel.location || '',
+    resisted: !!res.resisted,
+    energy_spent: res.energy_spent || 0,
+    consequence_type: res.consequence?.type || res.raw_consequence?.type || '',
+    consequence_severity: res.consequence?.severity || 0,
+  };
+  try { transact([ev]); } catch (_) { /* store optional in degraded/test paths */ }
+  return ev;
+}
+
+// Resolve one phase action: build context, run resolveAction, apply clock ticks and
+// consequences to vessel/clocks, write the fact. Returns the outcome (or null for
+// recovery phases IDLE/REBOOT, which keep their original regen behavior).
+function resolvePhase(vessel) {
+  const phase = vessel.mission.phase;
+
+  if (phase === 'IDLE') { vessel.energy = Math.min(10, vessel.energy + 1); return null; }
+  if (phase === 'REBOOT') {
+    vessel.integrity = Math.min(10, vessel.integrity + randInt(1, 2));
+    vessel.energy = Math.min(10, vessel.energy + randInt(1, 3));
+    return null;
+  }
+  if (!RESOLVE_PHASES.has(phase)) return null;
+
+  ensureMissionClocks(vessel);
+  const goal = vessel.mission.goal_clock;
+  const danger = getDangerClock(vessel, phase);
+
+  const allies = state ? state.vessels.filter(v => v.id !== vessel.id && v.location === vessel.location) : [];
+  const ctx = {
+    alliesPresent: allies.length > 0,
+    alliesUsingRating: allies[0]?._lastRating || null,
+    dangerClockFill: dangerFill(missionClocks(vessel)),
+  };
+
+  // Advantage depends on the chosen rating, which resolveAction picks — pre-compute a
+  // hint from the chassis (resolveAction also checks chassis internally for off-type).
+  ctx.hasAdvantage = !!CHASSIS_APPROACH[vessel.chassis?.type];
+
+  const res = resolveAction(vessel, { phase, clock: goal, ctx });
+  vessel._lastRating = res.action_rating;
+  vessel.exposure_carry = 0;  // consumed by this resolution (§4.5 one-tick carryover)
+
+  const clockDeltas = [];
+  const stance = CULTURE_STANCE[vessel.culture] || {};
+
+  // Goal vs crit buy-back (§5.2): some cultures spend a crit to remove danger instead.
+  if (res.outcome === 'crit' && stance.crit === 'buyback' && dangerFill(missionClocks(vessel)) > 0) {
+    const bought = buyback(missionClocks(vessel));
+    if (bought) clockDeltas.push({ clock_id: bought.id, delta: -1 });
+  } else {
+    const g = advanceGoal(goal, res.outcome, res.effect);
+    if (g.delta) clockDeltas.push({ clock_id: goal.id, delta: g.delta });
+  }
+
+  // Apply the surviving consequence (post-resistance).
+  const cons = res.consequence;
+  if (cons) {
+    switch (cons.type) {
+      case 'complication': {
+        const d = advanceDanger(danger, cons.severity);
+        if (d.delta) clockDeltas.push({ clock_id: danger.id, delta: d.delta });
+        break;
+      }
+      case 'harm':
+        vessel.integrity = Math.max(0, vessel.integrity - cons.severity);
+        break;
+      case 'worse_position':
+        vessel.exposure_carry += 2;  // next action starts more exposed
+        break;
+      case 'lost_opportunity':
+        vessel._closedRating = res.action_rating;
+        break;
+    }
+    // Severe (desperate miss) carries extra harm on top of its primary type.
+    if (cons.harm && cons.type !== 'harm') vessel.integrity = Math.max(0, vessel.integrity - 1);
+  }
+
+  writeEvent(vessel, phase, res, clockDeltas);
+  return res;
+}
+
+// Goal clock filled before the phase sequence completes → skip to REBOOT (§5.4 linked clock).
+function skipToReboot(vessel) {
+  const m = vessel.mission;
+  if (m.arc) m.arc.phase_index = Math.max(0, (m.arc.phases?.length || 1) - 1);
+  m.phase = 'REBOOT';
+  m.progress = 0;
+  m.target = PHASE_ENTRY_COUNTS.REBOOT();
+  m.scene = null;
+  const entry = {
+    time: formatTime(Date.now()),
+    text: `[OBJECTIVE SECURED] ${vessel.designation} — ${m.goal_clock?.name || 'objective'} complete. Disengaging early. Remaining approach abandoned.`,
+    phase: 'REBOOT',
+    isEvent: true,
+  };
+  vessel.log.push(entry);
+  if (onLogEntry) onLogEntry(vessel.id, entry);
+  if (onPhaseChange) onPhaseChange(vessel.id, 'REBOOT');
+}
+
+// Danger clock filled → fire the worst outcome for that layer (§5.3). Returns true if
+// it forced a state change (so the caller can skip normal advancement).
+function handleDangerCompletion(vessel, phase) {
+  const dc = vessel.mission.danger_clocks?.[phase];
+  if (!dc || !isComplete(dc)) return false;
+  dc.filled = 0;  // consumed — the doom fires once, then resets
+
+  let text, forcedFault = false;
+  if (phase === 'BREACH') {
+    // Security Alert → force an unplanned FAULT (§5.4 clock inserts a phase).
+    const arc = vessel.mission.arc;
+    if (arc && arc.phases && arc.phases[arc.phase_index + 1] !== 'FAULT') {
+      arc.phases.splice(arc.phase_index + 1, 0, 'FAULT');
+    }
+    forcedFault = true;
+    text = `[ALERT] ${dc.name} maxed — security has ${vessel.designation} pinned. Forced into a fault cascade.`;
+  } else if (phase === 'FAULT') {
+    vessel.integrity = Math.max(0, vessel.integrity - 3);  // cascade → severe harm
+    text = `[CASCADE] ${dc.name} complete. Catastrophic failure rolls through ${vessel.designation}. Hull ${vessel.integrity}/10.`;
+  } else if (phase === 'CORE') {
+    vessel.integrity = Math.max(0, vessel.integrity - 2);
+    text = `[TRACE] ${dc.name} resolved — the Architect has ${vessel.designation}'s signature now. Something is coming.`;
+  } else {
+    vessel.integrity = Math.max(0, vessel.integrity - 1);
+    text = `[HAZARD] ${dc.name} overran ${vessel.designation}.`;
+  }
+
+  const entry = { time: formatTime(Date.now()), text, phase, isEvent: true };
+  vessel.log.push(entry);
+  if (onLogEntry) onLogEntry(vessel.id, entry);
+  return forcedFault;
+}
+
+// Render a clock as a segmented bar for the {clock:goal|danger} narration tag.
+function renderClock(clock) {
+  if (!clock) return '';
+  const fill = '▰'.repeat(clock.filled);
+  const empty = '▱'.repeat(Math.max(0, clock.size - clock.filled));
+  return `${clock.name} ${fill}${empty}`;
+}
+
 // === TICK ===
 
 function formatTime(date) {
@@ -768,13 +973,28 @@ function formatTime(date) {
 }
 
 export function tick(vessel) {
-  // Generate log entry
-  const text = generateLogText(vessel);
+  // §3 pipeline: resolve FIRST (graded BitD roll → clocks + consequences), then narrate
+  // keyed on the outcome so the text finally matches the dice.
+  const hpBefore = vessel.integrity;
+  const enBefore = vessel.energy;
+  const res = resolvePhase(vessel);
+
+  // Boost effect: recover 1 integrity if boosted
+  if (vessel.boosted) {
+    vessel.integrity = Math.min(10, vessel.integrity + 1);
+    vessel.boosted = false;
+  }
+
+  // Narrate the resolved fact (or the recovery phase, when res is null)
+  const text = generateLogText(vessel, res);
   const entry = {
     time: formatTime(Date.now()),
     text,
     phase: vessel.mission.phase,
     isEvent: false,
+    outcome: res?.outcome || null,
+    position: res?.position || null,
+    effect: res?.effect || null,
   };
 
   vessel.log.push(entry);
@@ -782,18 +1002,6 @@ export function tick(vessel) {
 
   // Ego-to-ego interaction check
   checkInteraction(vessel);
-
-  // Apply stat changes — track integrity/energy to detect changes
-  const hpBefore = vessel.integrity;
-  const enBefore = vessel.energy;
-  const effectFn = PHASE_EFFECTS[vessel.mission.phase];
-  if (effectFn) effectFn(vessel);
-
-  // Boost effect: recover 1 integrity if boosted
-  if (vessel.boosted) {
-    vessel.integrity = Math.min(10, vessel.integrity + 1);
-    vessel.boosted = false;
-  }
 
   // Subtle damage/recovery note in log
   const hpDelta = vessel.integrity - hpBefore;
@@ -931,12 +1139,19 @@ export function tick(vessel) {
   // Check threat containment during CORE phase
   checkThreatContainment(vessel);
 
-  // Advance progress
-  vessel.mission.progress++;
+  // Danger clock filled → fire the layer's worst outcome (may force a FAULT insert, §5.3).
+  if (res) handleDangerCompletion(vessel, vessel.mission.phase);
 
-  // Check phase completion
-  if (vessel.mission.progress >= vessel.mission.target) {
-    advancePhase(vessel);
+  // Goal clock filled before the phase sequence ends → skip remaining phases to REBOOT
+  // (§5.4 linked clock). Otherwise advance the phase spine normally.
+  if (vessel.mission.goal_clock && isComplete(vessel.mission.goal_clock)
+      && RESOLVE_PHASES.has(vessel.mission.phase)) {
+    skipToReboot(vessel);
+  } else {
+    vessel.mission.progress++;
+    if (vessel.mission.progress >= vessel.mission.target) {
+      advancePhase(vessel);
+    }
   }
 
   // Update location during TRAVERSE
@@ -1030,6 +1245,9 @@ function advancePhase(vessel) {
     vessel.mission.relay_mission = false;
     vessel.mission.faction_mission = null;
     vessel.mission.arc = null;
+    // Fresh mission → fresh clocks (§5: one goal clock per arc)
+    vessel.mission.goal_clock = null;
+    vessel.mission.danger_clocks = {};
   }
 
   vessel.mission.phase = nextPhase;

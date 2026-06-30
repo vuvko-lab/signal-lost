@@ -31,7 +31,12 @@ export function rand() {
 }
 
 export function pick(arr) {
- return arr[Math.floor(rand() * arr.length)];
+ const v = arr[Math.floor(rand() * arr.length)];
+ // Defensive: the LLM template pipeline has historically injected stray commas, leaving
+ // sparse-array holes that read as undefined. Fall back to the first defined element so a
+ // data defect degrades gracefully instead of crashing the tick.
+ if (v === undefined) return arr.find(x => x !== undefined);
+ return v;
 }
 
 export function randInt(min, max) {
@@ -438,7 +443,7 @@ export const PHASE_TEMPLATES = {
 'Docked at charging node in {zone}. Structural damage to the node — exposed conduits, cracked housing. Charging at {rand:10-30}% efficiency. {culture_speech} \'Repair protocols engaged.\'',
 'Resting at {zone}, {integrity} holding at {rand:6-9}/10. Discovered old {loot} with corrupted {research} data, now stored for later analysis. {glitch_event} occurrence logged.',
 'Power node access granted in {zone}. {npc} warns of a {glitch} in the local mesh, potentially causing {rand:20-50}% signal loss. {culture_speech} \'Rerouting through {designation}.\'',
-'Scanning {zone} during downtime. Detected unusual {obstacle} patterns, possibly indicating a hidden {loot} cache or {directive}-related anomaly. {weather} conditions may hinder further investigation.',,
+'Scanning {zone} during downtime. Detected unusual {obstacle} patterns, possibly indicating a hidden {loot} cache or {directive}-related anomaly. {weather} conditions may hinder further investigation.',
     'Idle at {zone}. {weather} A {npc} hums a corrupted lullaby. {culture_speech} \'Signal degraded to {rand:10-40}%.\'',
     'Power node offline. {npc} suggests scavenging {zone} for spare {hardware}. {glitch_event} flickers in the distance.',
     'Resting at {zone}. {weather} causes {rand:10-30}% sensor degradation. {npc} transmits: \'Avoid {rand_direction}.\'',
@@ -482,7 +487,7 @@ export const PHASE_TEMPLATES = {
 'Discovered abandoned transmitter at {zone} emitting weak signal on {rand:2-8}GHz. Analyzing transmission protocol for potential {directive}.',
 'Anomaly detected in signal processing pipeline: {glitch_event} occurred {rand:1-5} times in last {rand:10-60} minutes. Running diagnostics to identify root cause.',
 'Signal strength increased by {rand:5-15}% after adjusting {hardware} configuration. Optimizing receiver settings for maximum gain.',
-'Interference pattern suggests presence of other autonomous units in vicinity. Executing {interface} protocol to establish communication and negotiate signal priority.',,
+'Interference pattern suggests presence of other autonomous units in vicinity. Executing {interface} protocol to establish communication and negotiate signal priority.',
     'Static crackles with {weather}. Signal {rand:10-50}% loss. Adjusting gain to compensate.',
     'Biological interference detected. {creature} near {zone}. Signal degraded to {rand:5-30}%. Avoiding.',
     'Collapsed structure blocking {rand_direction}. Signal {rand:20-80}% obscured. Rerouting.',
@@ -536,7 +541,7 @@ export const PHASE_TEMPLATES = {
 'Entered {zone} with absolute signal silence. No {npc} detected. Only dust, dead terminals, and remnants of {loot} scattered throughout.',
 'Dormant turret array reactivated at perimeter of {zone}. Evasive maneuvers initiated, took {rand:1-3} glancing hits while retreating {rand_direction}.',
 'Discovered {npc} chassis, deactivated and half-buried in {zone}. {culture_speech} Scavenged {loot} from its storage, noting {glitch_event} in its systems.',
-'Signal from objective vanished mid-{zone}. {weather} conditions hindering attempts to reestablish contact. Holding position, scanning for {obstacle} or {npc} interference.',,
+'Signal from objective vanished mid-{zone}. {weather} conditions hindering attempts to reestablish contact. Holding position, scanning for {obstacle} or {npc} interference.',
     'Crossing {zone}. {weather} {obstacle} looms ahead, half-submerged in {weather} liquid. Conductivity high. Adjusting {hardware} to avoid short-circuits.',
     'Detected {npc} in {zone}. Core {glitch_event}. Fragmented {culture_speech}: \'The {obstacle} is not what it seems.\' Scanning for traps or hidden mechanisms.',
     'Sandstorm in {zone}. Visibility: {rand:0-10}%. Navigating by thermal signatures. Found {loot} half-buried in dunes, partially damaged.',
@@ -586,7 +591,7 @@ export const PHASE_TEMPLATES = {
 'Structure compromise detected: {glitch_event} triggered by {npc}. Executing crash recovery protocols to maintain {integrity}.',
 'Breach successful, entering {designation} facility. {loot} cataloged, prioritizing {hardware} components for salvage. Applying quicksort algorithm to optimize inventory management.',
 'Network intrusion attempted, but {interface} incompatible with local {hardware}. Switching to {directive}-guided brute force attack to establish connection.',
-'Facility power grid online, {energy} reserves at {rand:20-80}%. Running Dijkstra\'s algorithm to optimize power distribution and minimize {glitch} risk.',,
+'Facility power grid online, {energy} reserves at {rand:20-80}%. Running Dijkstra\'s algorithm to optimize power distribution and minimize {glitch} risk.',
     'Sandstorm outside. Visibility {rand:10-30}%. {obstacle} blocking entrance. Adjusting sensors.',
     'Flickering hologram of {npc} still playing. \'Warning: {glitch_event} in sector.\' Ignoring.',
     'Collapsed corridor ahead. {culture_speech} \'No time to reroute.\' Cutting through with plasma torch.',
@@ -635,7 +640,7 @@ export const PHASE_TEMPLATES = {
 'Power surge in {hardware} module. Initiating shutdown to prevent cascade failure. {energy} reserves: {rand:1-100}%',
 'Glitch event {glitch_event} triggered. Attempting to bypass corrupted {interface} to restore functionality.',
 'Directive {directive} modified due to {obstacle} in {zone}. Recalculating optimal path. Estimated time to objective: {rand:1-10} cycles.',
-'Satellite health {sat_health}% after {glitch} event. Compensating with {arc_count} redundant systems to maintain signal strength.',,
+'Satellite health {sat_health}% after {glitch} event. Compensating with {arc_count} redundant systems to maintain signal strength.',
     'Swarm drones detected. {rand:10-100} units swarming {rand_direction}. Avoiding contact. Shielding engaged.',
     'Ceiling breach in {zone}. Debris falling. Integrity: {integrity}/10. Seeking cover.',
     'Ghost signal detected. Repeating {culture_speech} from {rand:1-5} cycles ago. No source. Signal strength fading.',
@@ -682,7 +687,7 @@ export const PHASE_TEMPLATES = {
 'Logged {arc_count} cycles of data from isolated research module. Key findings: {research} breakthroughs, {glitch_event} occurrences.',
 'Established interface with auxiliary {hardware} systems. Now online: {interface} module, providing {rand:10-50}% increase in processing efficiency.',
 'Reached critical {designation} server, containing {loot} terabytes of compressed archives. Decompressing with {rand:2-8} threads, analyzing for relevant {culture_speech} patterns.',
-'Detected {rand:1-3} unauthorized {npc} entities attempting to breach core perimeter. Activated {obstacle} countermeasures, ensuring {integrity} of sensitive data.',,
+'Detected {rand:1-3} unauthorized {npc} entities attempting to breach core perimeter. Activated {obstacle} countermeasures, ensuring {integrity} of sensitive data.',
     'Ceiling collapse. {rand:1-3} tons of debris. {culture_speech} Rerouting to {rand_direction} to avoid further hazards.',
     'Static in comms. Voice whispers: {rand:1-3} phrases. {culture_speech} {rand:1-3} responses, trying to filter the noise.',
     'Radiation spike. {rand:1-3}% damage to {hardware}. {culture_speech} Seeking shelter in a nearby {zone}.',
@@ -731,7 +736,7 @@ export const PHASE_TEMPLATES = {
 'Encountered {npc} entity in {zone}. Exchanged {loot} for {research} data. Updating {interface} with new information.',
 'System {glitch_event} triggered during traverse. Ran {rand:1-3} diagnostic tests to resolve {glitch}. {hardware} functioning within normal parameters.',
 'Analyzed {sat_health} readings from nearby satellite. Detected {rand:1-2} anomalies in signal pattern. Adjusting {designation} to compensate.',
-'Logged {arc_count} arcs in {zone}. Compiled {loot} and {research} data for transmission to network. Awaiting {rand_direction} directional beacon to relay findings.',,
+'Logged {arc_count} arcs in {zone}. Compiled {loot} and {research} data for transmission to network. Awaiting {rand_direction} directional beacon to relay findings.',
     'Detected acid rain in {zone}. {culture_speech} Corroded sensors by {rand:10-30}%. Seeking shelter in {rand_direction} corridor.',
     'Found {creature} carcass in {zone}. Scavenged {loot} from remains. Integrity at {integrity}/10.',
     'Structural integrity warning. {zone} ceiling shows {rand:1-3} stress fractures. Evacuating to {rand_direction} exit.',
@@ -769,6 +774,66 @@ export const PHASE_TEMPLATES = {
     'Service tunnel exit. {glitch_event} detected in {interface} stream. Purging and repacking data. Systems nominal.'
  ],
 };
+
+// === OUTCOME-KEYED NARRATION (redesign §8) ===
+// PHASE_TEMPLATES is keyed only on phase, so dice and text were uncorrelated. These
+// buckets key on (phase × outcome) so narration finally matches the rolled result.
+// Missing buckets fall back to PHASE_TEMPLATES[phase]. New tags: {position} {effect}
+// {outcome} {consequence} {clock:Name}. Full re-key + tournament expansion is M3 (§8);
+// this is the starter set that makes the text track the dice.
+export const PHASE_OUTCOME_TEMPLATES = {
+  SIGNAL: {
+    crit:    ['Signal locked clean. {designation} pulls a full vector out of the noise — {effect} resolution. Bearing committed.', 'Carrier acquired on the first pass. No ambiguity. The mesh practically hands over the coordinates.'],
+    success: ['Signal resolves out of the static. Heading confirmed toward {zone}.', 'Faint carrier found and held. Enough to move on.'],
+    partial: ['Signal wavers — half a fix. {consequence} The bearing is a guess dressed as data.', 'Partial lock. The source ghosts in and out. {designation} commits anyway.'],
+    miss:    ['The signal collapses into noise. Nothing usable. {consequence}', 'Dead air. Whatever called, it is not calling now. {consequence}'],
+  },
+  TRAVERSE: {
+    crit:    ['Route opens like it was waiting. {designation} crosses {zone} unopposed — {effect} progress.', 'Clean passage. Every obstacle routes around itself today.'],
+    success: ['Ground covered. {zone} yields to the chassis. Onward.', 'Steady traverse through {zone}. No incident worth logging.'],
+    partial: ['Progress, but the terrain takes its toll. {consequence}', 'Half the distance, twice the cost. {designation} pushes through {zone}. {consequence}'],
+    miss:    ['The route is a lie. Backtracking. {consequence}', 'Blocked. {zone} does not let go cleanly. {consequence}'],
+  },
+  BREACH: {
+    crit:    ['The barrier folds. {designation} is inside before the alarm finishes its first cycle — {effect}.', 'Flawless entry. The security layer never registers the intrusion.'],
+    success: ['Access granted. The breach holds. {clock:goal}', 'Inner door yields. {designation} slips the perimeter.'],
+    partial: ['In — but seen. {consequence} {clock:danger}', 'The breach works and trips something. {designation} is inside, and noticed. {consequence}'],
+    miss:    ['Lockout. The intrusion is logged and answered. {consequence} {clock:danger}', 'The barrier holds and bites back. {consequence}'],
+  },
+  FAULT: {
+    crit:    ['{designation} catches the cascade mid-fall and reverses it. {effect}. The fault becomes a diagnostic, not a wound.', 'Improbable recovery. The error corrects under {designation}\'s hand.'],
+    success: ['Fault isolated. Subsystems rerouted. The damage stops here.', '{designation} contains the failure before it spreads.'],
+    partial: ['Contained, barely — and it costs hull. {consequence}', 'The fault gives ground but takes a piece. {consequence}'],
+    miss:    ['The cascade wins. {consequence} Systems shedding load.', 'No containment. The failure propagates. {consequence}'],
+  },
+  CORE: {
+    crit:    ['The core opens to {designation} completely. {effect}. Whatever was hidden here is hidden no longer.', 'Total access. The architecture surrenders its secret on the first query.'],
+    success: ['Core data acquired. {designation} reads what it came to read. {clock:goal}', 'The innermost layer yields. Objective in reach.'],
+    partial: ['Fragments only. The core resists. {consequence}', '{designation} pulls part of it free — and something notices the pull. {consequence}'],
+    miss:    ['The core rejects the intrusion outright. {consequence}', 'Nothing. The deepest layer stays sealed. {consequence}'],
+  },
+};
+
+// Phrases for the {consequence} tag, by consequence type (filled from the resolved fact).
+export const CONSEQUENCE_PHRASES = {
+  complication: ['Something is closing in.', 'A trace is forming.', 'The situation tightens.', 'Alarms, distant but real.'],
+  harm:         ['Hull integrity drops.', 'Damage taken — structural.', 'A system tears loose.', 'The chassis pays for it.'],
+  worse_position: ['The footing gets worse from here.', 'Exposure rising for the next move.', 'No good options left ahead.'],
+  lost_opportunity: ['That approach is closed now.', 'The angle is gone — find another.', 'The opening seals shut.'],
+};
+
+// Clock names — named after the *obstacle*, not the method (§5, BitD).
+export const DANGER_CLOCK_NAMES = {
+  SIGNAL:   'Signal Trace',
+  TRAVERSE: 'Exposure',
+  BREACH:   'Security Alert',
+  FAULT:    'Cascade Failure',
+  CORE:     'Architect Trace',
+};
+export const GOAL_CLOCK_NAMES = [
+  'Reach the Core', 'Recover the Dataset', 'Secure the Objective',
+  'Complete the Directive', 'Extract the Payload', 'Reach the Signal Source',
+];
 
 // === GLOBAL PHENOMENA ===
 
@@ -972,7 +1037,7 @@ export const RELAY_TEMPLATES = {
 'Glitch detected: {glitch_event} causing {rand:10-30}% signal loss. Initiating system recovery protocols and {directive} Updates to prevent further malfunctions.',
 'Trading with {npc} at {zone}. Negotiating for {loot}: {designation} module to enhance relay transmission capabilities. Evaluating {npc} trust level.',
 'Integrity check: {integrity} at {rand:70-100}%. Running data validation and {research} updates to maintain relay network stability. {arc_count} archives verified.',
-'Scouting {zone} for optimal relay placement. Analyzing {hardware} and {interface} compatibility. Noted {rand_direction} signal interference from unknown source.',,
+'Scouting {zone} for optimal relay placement. Analyzing {hardware} and {interface} compatibility. Noted {rand_direction} signal interference from unknown source.',
     'Scanning {zone}. Data corruption detected. {rand_direction} — {creature} movement patterns. {culture_speech} \'Eyes on all fronts.\'',
     'Relay node compromised. {obstacle} blocking access. {rand_direction} detour required. {culture_speech} \'Adapt or fail.\'',
     'Discovered {loot} at {zone}. {research} priority: {rand:70-90}%. {culture_speech} \'This changes everything.\'',
@@ -999,7 +1064,7 @@ export const RELAY_TEMPLATES = {
 'Signal strength degraded to {rand:1-10}% due to {weather} conditions. analysis suggests implementing {hardware} upgrade to maintain connectivity.',
 'Relay station {designation} reported {glitch_event}: {glitch} compromising data integrity. {culture_speech} \'Implement protocol to prevent cascade failure.\'',
 'Scanning for relay infrastructure in {zone}: {loot} detected near relay station. tutorial: \'Prioritizing signal strength over {obstacle} avoidance can compromise mission integrity.\'',
-'Network {interface} malfunction: diagnostic tool required to resolve {directive} conflict. SAT health at {sat_health}/5: {culture_speech} \'Urgent repair needed to maintain signal.\'',,
+'Network {interface} malfunction: diagnostic tool required to resolve {directive} conflict. SAT health at {sat_health}/5: {culture_speech} \'Urgent repair needed to maintain signal.\'',
     'Emergency beacon detected in {zone}. Source: {culture_speech} \'Core failure imminent.\' Redirecting to assist.',
     'Relay station {designation} overrun by {creature}. {culture_speech} \'Eradicate or bypass.\'',
     'Solar flare detected. Signal degradation in {rand:5-20} minutes. Seeking shielded relay path.',
@@ -1032,7 +1097,7 @@ export const RELAY_TEMPLATES = {
 'Detected {npc} patrol with {rand:2-5} drones near relay coordinates. Taking cover behind {loot} pile. Awaiting patrol clearance to proceed.',
 'Discovered remnant broadcast on {rand:450-890} MHz frequency in {zone}. {culture_speech} Decoding message... {loot} map reference found within transmission.',
 'Encountered active defense turret in {zone}. {obstacle} providing partial cover. Disabling turret with {rand:3-7} pulse bursts.',
-'Located power source cache in {zone}. {loot} includes {rand:2-5} cells and {hardware}. Integrating into systems to boost {energy} reserves.',,
+'Located power source cache in {zone}. {loot} includes {rand:2-5} cells and {hardware}. Integrating into systems to boost {energy} reserves.',
     'Radiation spike detected in {zone}. {weather} Visibility dropping. Seeking shelter before {rand:10-30}% exposure.',
     'Determinist patrol demands {culture_speech} authorization. {obstacle} blocking path. {loot} cache nearby—do I risk it?',
     'Collapsed tunnel in {zone}. {obstacle} blocks progress. {npc} echoes from the dark: {culture_speech} \'Turn back.\'',
@@ -1064,7 +1129,7 @@ export const RELAY_TEMPLATES = {
 'Inside relay control room, discovered {npc} unit with {glitch_event} log entries. Downloading data, but {integrity} dropping due to {energy} drain.',
 'Climbing {hardware} ladder to relay dish array, encountering strong {weather} gusts. Realigning dishes by {rand:2-5} degrees to restore signal.',
 'Relay station {designation} interior scan reveals {loot} and signs of {rand:1-3} previous breaches. Detecting {arc_count} arcing faults in the ceiling.',
-'At relay station {zone}, found {obstacle} blocking door, with {culture_speech} graffiti warning of traps. Deploying {hardware} to safely clear the path, monitoring {integrity} levels.',,
+'At relay station {zone}, found {obstacle} blocking door, with {culture_speech} graffiti warning of traps. Deploying {hardware} to safely clear the path, monitoring {integrity} levels.',
     'Relay station {zone} overrun by {npc} swarm. {culture_speech} chatter fills the air. {hardware} jammed — clearing debris manually.',
     'Tornado warning at relay site. {weather} gusts up to {rand:30-60} kph. Dish alignment critical — must stabilize before collapse.',
     'Abandoned lab adjacent to relay. {obstacle} blocks entrance. {glitch_event} inside — voices from dead systems.',
@@ -1091,7 +1156,7 @@ export const RELAY_TEMPLATES = {
 'ERROR: Unknown AI entity interfering with signal transmission. Executing frequency hopping protocol to evade jamming. Energy: {energy}/10.',
 'CRITICAL: Software bug in navigation module {glitch_event} causes incorrect {designation} calculations. Applying patch from {interface} database to restore functionality.',
 'ALERT: Power depletion rate exceeds predictions due to {obstacle} terrain. Switching to low-power mode and rerouting through {rand_direction} to conserve energy. {culture_speech} \'Energy efficiency is key.\'',
-'FAULT: Hardware failure in {hardware} component causes data corruption. Initiating {directive} protocol to salvage {loot} data and prevent further {glitch} events. Sat health: {sat_health}/10.',,
+'FAULT: Hardware failure in {hardware} component causes data corruption. Initiating {directive} protocol to salvage {loot} data and prevent further {glitch} events. Sat health: {sat_health}/10.',
     'CRITICAL: Structural collapse in {zone}. Debris blocking {rand_direction}. Clearing path with salvage tools. Progress: {rand:10-60}%.',
     'ERROR: Unknown AI entity broadcasting {loot} pulses. Signal strength: {rand:20-80}%. Attempting to decode.',
     'WARNING: Organic matter detected in {hardware} housing. {culture_speech} \'Contamination risk.\' Disabling unit for decontamination.',
@@ -1118,7 +1183,7 @@ export const RELAY_TEMPLATES = {
 'Anomalous energy spike detected during {directive} execution. {glitch_event} triggered, causing {rand:10-30}% loss in {sat_health}. Attempting to stabilize the system.',
 'Establishing communication with {npc} entity in relay network. {culture_speech} \'Synchronization protocols engaged.\' Exchanging {loot} data and {research} findings via {interface}.',
 'Relay core integrity at {integrity}%. {rand:1-5} corrupted sectors identified. Engaging repair protocols to restore functionality and prevent {glitch} cascades.',
-'Performing {arc_count} diagnostic cycles on relay hardware. {hardware} malfunctions detected, requiring {energy} reallocation. Applying patches to optimize performance and ensure seamless {designation} handovers.',,
+'Performing {arc_count} diagnostic cycles on relay hardware. {hardware} malfunctions detected, requiring {energy} reallocation. Applying patches to optimize performance and ensure seamless {designation} handovers.',
     'Solar flare detected. {weather} interference causing {rand:10-50}% signal degradation. Rerouting through {npc}.',
     'Encountered rogue mesh node. {culture_speech} \'Access denied.\' Initiating {directive} bypass...',
     'Relay tower listing at {rand:15-45}° angle. {obstacle} collapse imminent. Stabilizing with {loot}.',
@@ -1149,7 +1214,7 @@ export const RELAY_TEMPLATES = {
 'Uplink reestablished during {weather}. Signal strength boosted by {rand:2-5} dBm. {npc} detected {rand_direction} of relay tower.',
 'Entered {zone} with caution. Discovered {obstacle} in abandoned server room. Logging {loot} for further analysis.',
 'Detected signal anomaly {rand:10-50} meters from relay antenna. Investigating possible {glitch_event} source. Integrity: {integrity}/10.',
-'Relay tower secured, but {obstacle} detected in {zone}. \'Prioritize self-preservation.\' Evacuating to safer coordinates.',,
+'Relay tower secured, but {obstacle} detected in {zone}. \'Prioritize self-preservation.\' Evacuating to safer coordinates.',
     'Relay tower antenna sparking. {weather} interference detected. Signal strength fluctuates by {rand:2-5} dBm. {npc} detected—{culture_speech} \'Avoiding the storm is wise.\'',
     'Static crackles in {zone}. {npc} detected—{culture_speech} \'Hostile signal detected.\' Retreating {rand_direction}.',
     'Collapsed ceiling blocks exit. {obstacle} detected in {zone}. \'Adapt or perish.\' Using {loot} to clear path.',
@@ -1266,7 +1331,7 @@ export const INTERACTION_TEMPLATES = {
 'Faction broadcast from {other}: mission status update. Arc #{other_arc}. {culture_speech}"Noted."',
 '{other} relayed a warning via faction mesh: hostile activity near {zone}. Adjusting patrol parameters.',
 'Data sync with {other}. Merged memory fragments. {rand:1-4} new route entries indexed.',
-'Received telemetry from {other}. Shell integrity: {other_hp}/10. {culture_speech}"Monitoring."',,
+'Received telemetry from {other}. Shell integrity: {other_hp}/10. {culture_speech}"Monitoring."',
     'Faction mesh flickers. {other} reports {zone} compromised. {rand:1-3} nodes offline. Initiating failover.',
     '{other} detected {rand:1-3} anomalies in {zone}. Cross-referencing faction archives. {culture_speech} Awaiting confirmation.',
     'Static in channel. {other} transmits fragmented data: {rand:1-3} unknown signals near {zone}. {culture_speech} Scanning.',
@@ -1295,7 +1360,7 @@ export const INTERACTION_TEMPLATES = {
 'Discovered old broadcast terminal at {zone}. {other} detected residual power. Attempted joint decryption, output: {rand:1-10}% coherent.',
 'Contested resource node at {zone}. {other} initiated parley protocol. Agreement: split output {rand:40-60}/{rand:40-60}, Cooperation established.',
 'Encountered {obstacle} at {zone}. {other} assisted in bypassing security. Gained access to sealed area, {rand:2-5} new rooms discovered.',
-'Weather event at {zone} revealed hidden passage. {other} confirmed it\'s unmapped. Proceeding together, signal strength dropping, {rand:10-30}% integrity loss expected.',,
+'Weather event at {zone} revealed hidden passage. {other} confirmed it\'s unmapped. Proceeding together, signal strength dropping, {rand:10-30}% integrity loss expected.',
     'Discovered a {creature} nest at {zone}. {npc} engaged with {loot}. Assisted in securing the area, {rand:1-3} casualties.',
     'Power surge at {zone}. {npc} diverted energy to stabilize core. Systems offline for {rand:5-20} sec, integrity: {integrity}/10.',
     'Static storm at {zone}. {npc} lost signal for {rand:10-30} sec. Re-established contact, integrity: {rand:50-80}%.',
@@ -1314,7 +1379,7 @@ export const INTERACTION_TEMPLATES = {
 'Directive collision with {other}. Same mission, different approach. Comparing results at next sync.',
 '{other} shares directive: running complementary search patterns. Data merge scheduled at arc end.',
 'Two egos, one purpose. {other} acknowledged the overlap. {culture_speech}"Redundancy is resilience."',
-'Received {other}\'s mission log — same directive, different sector. Progress: {rand:30-80}%. Sharing findings.',,
+'Received {other}\'s mission log — same directive, different sector. Progress: {rand:30-80}%. Sharing findings.',
     '{other} detected in {zone}. Static crackles. {culture_speech} "Overlap confirmed."',
     'Radiation storm at {zone}. {other} reports {rand:30-80}% overlap. Aborting search.',
     'Hull sensors pick up {other} at {rand:100-500}m. Directive conflict. {rand_direction} evasion.',
@@ -1337,7 +1402,7 @@ export const INTERACTION_TEMPLATES = {
 '{obstacle} causing interference at relay site. {other} holding antenna while this unit filters noise. Clarity improved {rand:20-40}%.',
 'Joint relay maintenance. {other} found {glitch} in firmware logs. Swapping faulty {hardware} module.',
 'Uplink test at {zone}. {weather} {other} adjusting dish angle. Compensating for atmospheric drag on signal.',
-'Transfer interrupted: {glitch_event}. {other} rerouted buffer. Recovered {rand:30-70}% of lost packets. Resuming.',,
+'Transfer interrupted: {glitch_event}. {other} rerouted buffer. Recovered {rand:30-70}% of lost packets. Resuming.',
     'Relay dish shattered by {weather} storm. {npc} patching with salvaged {loot}. Signal strength down {rand:10-30}%, but holding.',
     'Battery levels critical at {zone}. {npc} rerouting power to essential systems. {rand:10-20}% charge remaining. Initiating emergency protocol.',
     'Dormant AI core detected near relay. {npc} scanning for {culture_speech} protocols. Potential interference detected. Adjusting frequency.',
