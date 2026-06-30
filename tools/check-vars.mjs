@@ -17,6 +17,7 @@ const KNOWN = new Set([
   'position', 'effect', 'outcome', 'consequence',                  // BitD resolved fact (§8)
   'decay_noun', 'elegiac_close', 'ruin_place', 'spark',            // PD banks (§15)
   'actor', 'target', 'rating', 'phase', 'culture', 'count', 'bodies', 'clock', // sift (#1/§7)
+  'name', 'zone',                                                              // phenomenon patterns
 ]);
 
 function tagOk(raw) {

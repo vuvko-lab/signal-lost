@@ -4,7 +4,7 @@ import {
   pick, randInt, rand, DESIGNATIONS, CHASSIS_SIZES, CHASSIS_LOCOMOTION, CHASSIS_TYPES,
   CULTURES, CULTURE_KEYS, DIRECTIVES, GLITCHES, ZONE_TYPES, ZONE_NAMES,
   LOOT, NPCS, WEATHER, OBSTACLES, PHASE_TEMPLATES,
-  PHENOMENA, DIRECTIONS, PHASE_OBJECTIVES,
+  PHENOMENA, PHENOMENON_RULES, DIRECTIONS, PHASE_OBJECTIVES,
   RELAY_TEMPLATES, RELAY_OBJECTIVES, RELAY_LOOT,
   INTERACTION_TEMPLATES, FACTION_DESIRES, WORLD_THREATS, SKILL_LOOT,
   ARC_STRUCTURES, ARC_MODIFIERS, ENCOUNTER_THEMES,
@@ -147,6 +147,7 @@ export function createWorld(operatorId) {
       next_event_at: Date.now() + randInt(120, 300) * 1000,
       current_event: null,
       history: [],
+      cooldowns: {},   // phenomenon id → last-fired ms (prevents back-to-back firing)
     },
     tick_count: 0,
     event_seq: 0,  // monotonic index for structured Events in the fact store (§6.1)
@@ -1315,6 +1316,7 @@ export function tick(vessel) {
   const hpBefore = vessel.integrity;
   const enBefore = vessel.energy;
   const res = resolvePhase(vessel);
+  const actedPhase = vessel.mission.phase;  // phase the resolution happened in (before any advance/skip)
 
   // Boost effect: recover 1 integrity if boosted
   if (vessel.boosted) {
@@ -1521,6 +1523,10 @@ export function tick(vessel) {
   vessel.nextTick = Date.now() + tickDelay;
 
   state.tick_count++;
+
+  // An agent that cracked a quarantined section may unleash an emergent phenomenon (caused,
+  // not random) — nanoswarms, a basilisk, a reactor pulse — attributed to this vessel.
+  if (res) checkEmergentPhenomena(vessel, res, actedPhase);
 
   // Sift the accumulated facts and occasionally surface a recognized microstory (§7).
   maybeSurfaceMicrostory(vessel);
@@ -1845,43 +1851,55 @@ function advancePhase(vessel) {
 
 // === GLOBAL EVENTS ===
 
-export function checkGlobalEvent() {
-  if (!state || Date.now() < state.global_events.next_event_at) return null;
+function phenomenonRule(id) {
+  return PHENOMENON_RULES[id] || { source: 'random', cooldown: 300 };
+}
 
-  // Pick a phenomenon not in recent history
-  const available = PHENOMENA.filter(p =>
-    !state.global_events.history.slice(-2).includes(p.id)
-  );
+// Whether a phenomenon is off cooldown (can fire now). Never-fired = always ready.
+function phenomenonReady(id) {
+  const last = state.global_events.cooldowns[id];
+  if (last === undefined) return true;
+  return Date.now() - last >= phenomenonRule(id).cooldown * 1000;
+}
 
-  if (available.length === 0) return null;
-
-  const phenomenon = pick(available);
-  state.global_events.current_event = phenomenon.id;
-  state.global_events.history.push(phenomenon.id);
+// Fire a phenomenon — the shared path for both random (timer) and emergent (agent-caused)
+// events. Applies effects + culture reactions, writes a structured `phenomenon` fact so the
+// sifter can reason about it (incl. who caused an emergent one), ticks a faction clock, and
+// records the cooldown. opts: { trigger:'random'|'emergent', causeVessel?, zone? }.
+function firePhenomenon(phenomenon, opts = {}) {
+  const id = phenomenon.id;
+  state.global_events.current_event = id;
+  state.global_events.history.push(id);
   if (state.global_events.history.length > 5) state.global_events.history.shift();
+  state.global_events.cooldowns[id] = Date.now();
 
-  // Global phenomena nudge a faction agenda forward too (§5.3) — the world keeps moving
-  // even when no mission completes. Pick the culture with the most vessels (it benefits most).
+  // The world keeps moving: nudge the leading culture's faction agenda (§5.3).
   const counts = {};
   for (const v of state.vessels) counts[v.culture] = (counts[v.culture] || 0) + 1;
   const lead = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
   if (lead) tickFactionClock(lead[0], 1);
 
-  // Apply effects to all vessels
-  for (const vessel of state.vessels) {
-    // Stat effects
-    if (phenomenon.effect.integrity) {
-      vessel.integrity = Math.max(0, Math.min(10, vessel.integrity + phenomenon.effect.integrity));
-    }
-    if (phenomenon.effect.energy) {
-      vessel.energy = Math.max(0, Math.min(10, vessel.energy + phenomenon.effect.energy));
-    }
-    // Satellite effect (cap 0-5)
-    if (phenomenon.effect.satellite) {
-      state.world.satellite_health = Math.max(0, Math.min(5, state.world.satellite_health + phenomenon.effect.satellite));
-    }
+  // How many monitored vessels were already cornered (danger clock ≥75%) — context the
+  // sifter uses for "the cataclysm hit while they were already exposed".
+  let exposedCount = 0;
+  for (const v of state.vessels) if (dangerFill(missionClocks(v)) >= 0.75) exposedCount++;
 
-    // Culture-specific reaction entry
+  // Structured fact (§6.1, §7) — phenomena are now siftable.
+  state.event_seq = (state.event_seq || 0) + 1;
+  transact([{
+    ':db/id': -1, kind: 'event', type: 'phenomenon', t: state.event_seq,
+    phenomenon: id, name: phenomenon.name,
+    trigger: opts.trigger || 'random',
+    actor: opts.causeVessel || '',     // the vessel that unleashed it (emergent), else ''
+    zone: opts.zone || '',
+    exposed_count: exposedCount,
+  }]);
+
+  for (const vessel of state.vessels) {
+    if (phenomenon.effect.integrity) vessel.integrity = Math.max(0, Math.min(10, vessel.integrity + phenomenon.effect.integrity));
+    if (phenomenon.effect.energy) vessel.energy = Math.max(0, Math.min(10, vessel.energy + phenomenon.effect.energy));
+    if (phenomenon.effect.satellite) state.world.satellite_health = Math.max(0, Math.min(5, state.world.satellite_health + phenomenon.effect.satellite));
+
     const reactionPool = phenomenon.reactions[vessel.culture];
     const reaction = Array.isArray(reactionPool) ? pick(reactionPool) : reactionPool;
     if (reaction) {
@@ -1894,19 +1912,17 @@ export function checkGlobalEvent() {
       vessel.log.push(entry);
       if (onLogEntry) onLogEntry(vessel.id, entry);
     }
-
     if (onStatsChange) onStatsChange(vessel.id);
   }
 
-  // Check for vessel destruction after applying damage
+  // Vessel destruction after applying damage.
   for (let i = state.vessels.length - 1; i >= 0; i--) {
     const v = state.vessels[i];
     if (v.integrity <= 0) {
       const deathEntry = {
         time: formatTime(Date.now()),
         text: `[VESSEL LOST] ${v.designation} — integrity critical. All systems offline. Signal terminated.`,
-        phase: v.mission.phase,
-        isEvent: true,
+        phase: v.mission.phase, isEvent: true,
       };
       v.log.push(deathEntry);
       if (onLogEntry) onLogEntry(v.id, deathEntry);
@@ -1915,13 +1931,50 @@ export function checkGlobalEvent() {
     }
   }
 
-  // Schedule next event
-  state.global_events.next_event_at = Date.now() + randInt(180, 420) * 1000;
-
   if (onGlobalEvent) onGlobalEvent(phenomenon);
-
   save();
   return phenomenon;
+}
+
+// Random/cosmic phenomena on the global timer — only `source:'random'`, off cooldown, and not
+// in recent history. Solar flares & co. can no longer fire back-to-back.
+export function checkGlobalEvent() {
+  if (!state || Date.now() < state.global_events.next_event_at) return null;
+
+  const available = PHENOMENA.filter(p =>
+    phenomenonRule(p.id).source === 'random' &&
+    phenomenonReady(p.id) &&
+    !state.global_events.history.slice(-2).includes(p.id)
+  );
+  state.global_events.next_event_at = Date.now() + randInt(180, 420) * 1000;
+  if (available.length === 0) return null;
+
+  return firePhenomenon(pick(available), { trigger: 'random' });
+}
+
+// Emergent phenomena — a vessel that succeeds at breaching/cracking a quarantined section can
+// unleash what was sealed there (nanoswarms in the waste, a basilisk in an Architect core…).
+// Called from tick() after a resolution. Fires at most one, attributed to the causing vessel.
+function checkEmergentPhenomena(vessel, res, phase) {
+  if (!res || (res.outcome !== 'success' && res.outcome !== 'crit')) return;  // must "open" it
+  const zoneType = vessel.locationData?.type;
+  if (!zoneType) return;
+
+  for (const p of PHENOMENA) {
+    const rule = phenomenonRule(p.id);
+    if (rule.source !== 'emergent' || !rule.cause) continue;
+    if (!rule.cause.phases.includes(phase) || !rule.cause.zones.includes(zoneType)) continue;
+    if (!phenomenonReady(p.id)) continue;
+    if (rand() > (rule.chance ?? 0.5)) continue;
+    // Mark the unleashing in the causer's own log, then fire world-wide.
+    const e = { time: formatTime(Date.now()),
+      text: `[CONTAINMENT BREACH] ${vessel.designation} cracked a sealed ${zoneType} section — something gets out.`,
+      phase, isEvent: true };
+    vessel.log.push(e);
+    if (onLogEntry) onLogEntry(vessel.id, e);
+    firePhenomenon(p, { trigger: 'emergent', causeVessel: vessel.id, zone: vessel.location });
+    return;  // one unleashing per tick
+  }
 }
 
 // === OPERATOR COMMANDS ===

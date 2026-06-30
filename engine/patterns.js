@@ -153,6 +153,32 @@ export const PATTERNS = [
       ).map(([a, bc]) => ({ actor: a, bodies: bc }));
     },
   },
+
+  // Unleashed: a vessel cracked a quarantined section and loosed an emergent phenomenon on the
+  // whole world — the cause is attributed to it. (Agents make the apocalypse worse.)
+  {
+    id: 'unleashed',
+    name: 'Unleashed',
+    surprise: 3,
+    detect(ctx) {
+      return ctx.q(
+        '[:find ?actor ?name ?zone :where [?e "kind" "event"] [?e "type" "phenomenon"] [?e "trigger" "emergent"] [?e "actor" ?actor] [?e "name" ?name] [?e "zone" ?zone]]',
+      ).filter(([actor]) => actor && actor !== '').map(([actor, name, zone]) => ({ actor, name, zone }));
+    },
+  },
+
+  // Cataclysm compounded: a phenomenon struck while ≥2 vessels were already at the brink
+  // (danger clocks ≥75%) — the world kicks them while they are down.
+  {
+    id: 'cataclysm_compounded',
+    name: 'Cataclysm Compounded',
+    surprise: 2,
+    detect(ctx) {
+      return ctx.q(
+        '[:find ?name ?n :where [?e "kind" "event"] [?e "type" "phenomenon"] [?e "name" ?name] [?e "exposed_count" ?n]]',
+      ).filter(([, n]) => n >= 2).map(([name, n]) => ({ name, count: n }));
+    },
+  },
 ];
 
 // === FORESHADOWS — incremental sifting detection LOGIC (redesign §7.3) ===

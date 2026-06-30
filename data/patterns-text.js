@@ -46,6 +46,16 @@ export const PATTERN_TEMPLATES = {
     "[LINEAGE] {bodies} shells, one mind. {actor} is a lineage walking.",
   ],
 
+  unleashed: [
+    "[UNLEASHED] {actor} cracked a sealed {zone} section — and loosed {name} on everyone. The quarantine held until it didn't.",
+    "[UNLEASHED] Whatever {name} is, {actor} let it out of the {zone}. The world is worse for the opening.",
+    "[PANDORA] {actor} opened what should have stayed shut. {name} is no longer contained.",
+  ],
+  cataclysm_compounded: [
+    "[COMPOUNDED] {name} struck while {count} vessels were already cornered. The world kicks them while they are down.",
+    "[COMPOUNDED] {count} signals were one failure from doom when {name} hit. It does not wait for a good moment.",
+  ],
+
   // Foreshadows (incremental)
   doom_imminent: [
     "[WARNING] {actor} — {clock} is one step from closing. The next failure ends it.",

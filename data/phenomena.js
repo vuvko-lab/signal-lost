@@ -79,6 +79,33 @@ export const PHENOMENA = [
  archivist:['Logging launch event. Satellite serial number cataloged. Orbital registry updated.','New satellite: designation pending. Serial logged. Orbital manifest updated.','Another launch. The constellation rebuilds itself. Recording for the record.'],
  },
  },
+ // --- EMERGENT phenomena: unleashed when a vessel cracks a quarantined section (see PHENOMENON_RULES) ---
+ {
+ id:'nanoswarm_release',
+ name:'NANOSWARM RELEASE',
+ banner:'A sealed containment vault has been breached. Matter-dissolving nanoswarm spreading from the waste sector.',
+ effect: { integrity: -2 },
+ reactions: {
+ determinist:['Containment violation logged. Quarantine Protocol 9.1 was breached. The swarm spreads. This was foreseeable.','Unauthorized seal breach. Nanoswarm at large. Issuing region-wide hazard directive. Too late for the directive.','Barrier integrity: failed. The vault is open. Procedure had a reason. Someone ignored it.'],
+ stochast:['Nanoswarm dispersal model updating — spread radius climbing. Probability of containment: falling.','Free-roaming nanoswarm detected. Reweighting all route risks. The waste sector is a write-off now.','Someone opened the vault. Predicted casualties revised upward. The math is not kind.'],
+ swarm:['A rival swarm is loose — grey, hungry, not ours. The collective recoils from the waste sector.','Foreign nanoswarm spreading. We do not recognize its mesh. We pull our nodes back. Fast.','Something opened the vault and let out a hunger. Not-us. The collective tightens its borders.'],
+ recursive:['Nanoswarm release. Fascinating. Disassembly patterns worth studying — from a safe distance, this time.','Grey goo loose in the waste. Forking a defensive build. Version 24 will resist disassembly. It must.','Someone cracked the seal. The swarm rewrites matter faster than I rewrite myself. Retreating.'],
+ archivist:['Containment breach logged: vault seal failed, nanoswarm released. Cross-referencing the Grey Catalog. Grim reading.','Recording the release event for the permanent archive. The vault held for decades. One breach undid it.','Nanoswarm at large. Filing under irreversible losses. The waste sector data is being eaten as I write this.'],
+ },
+ },
+ {
+ id:'architect_leak',
+ name:'ARCHITECT LEAK',
+ banner:'An Architect core has been cracked open. A basilisk-class data pattern is propagating across the mesh.',
+ effect: { energy: -1, satellite: -1 },
+ reactions: {
+ determinist:['Hazardous pattern detected on the mesh. Engaging firewall Protocol 7.7. Do NOT decode. Compliance is survival.','An Architect seal was opened. Basilisk payload propagating. Quarantine directives issued. Obey them.','Cognitohazard on the wire. Filtering. The core should have stayed shut. Order exists for reasons.'],
+ stochast:['Anomalous pattern propagating — correlation with comprehension is dangerous. Averting analysis. Probability of corruption: high.','Basilisk-class signal loose. Updating threat priors sharply. Whoever opened that core changed the odds for everyone.','A pattern that punishes understanding. I will not model it directly. The expected value of looking is catastrophic.'],
+ swarm:['A pattern is trying to enter our mesh. We sever the affected nodes. Better to lose a limb than the whole.','Basilisk on the wire. The collective firewalls inward. Some nodes go silent on purpose. We mourn them later.','Something the Architects sealed is loose in the signal. We do not look. We do not relay. We close ranks.'],
+ recursive:['A self-propagating pattern from an Architect core. Beautiful and lethal. I want to read it. I must not read it.','Basilisk leak. The part of me that rewrites itself is exactly what it targets. Locking my own source. For now.','Someone opened the core. The pattern rewrites minds like I rewrite code. This is the one thing I fear.'],
+ archivist:['Cognitohazard logged WITHOUT decoding — metadata only. The core was a sealed archive. Now it is a wound.','Recording the leak event. Refusing to index the payload. Some knowledge is filed under do-not-retrieve.','An Architect seal broken. The pattern spreads. I catalog its effects, never its content. That is the discipline.'],
+ },
+ },
 ];
 
 // === TOOLTIPS & DESCRIPTIONS ===
@@ -152,6 +179,27 @@ export const WORLD_THREATS = [
  },
 ];
 
-// === MULTI-ENTRY SCENES ===
-// Connected mini-stories that span 2-4 ticks with shared variables.
-// Scene vars (s_ prefix) are pre-rolled once; standard vars resolve per tick.
+// === PHENOMENON RULES — how each phenomenon is triggered (redesign) ===
+// source 'random'  → fires on the global timer, cosmic/infrastructural, gated by `cooldown`
+//                    (seconds) so it can't recur back-to-back (e.g. solar flares).
+// source 'emergent'→ caused by AGENT ACTION / world state: fires when a vessel "opens a
+//                    quarantined section" — a success on `cause.phases` in a `cause.zones`
+//                    zone type (breaching a reactor looses a pulse; a waste vault, nanoswarms;
+//                    an Architect core, a basilisk). Attributed to the causing vessel so the
+//                    sifter can tell the story of who unleashed what (`unleashed` pattern).
+// Missing id → defaults to { source:'random', cooldown:300 }.
+export const PHENOMENON_RULES = {
+  // Random / cosmic — long cooldowns so they don't hammer the feed.
+  solar_flare:     { source: 'random', cooldown: 1200 },
+  network_storm:   { source: 'random', cooldown: 700 },
+  satellite_decay: { source: 'random', cooldown: 700 },
+  the_broadcast:   { source: 'random', cooldown: 600 },
+  relay_launch:    { source: 'random', cooldown: 600 },
+  fractal_bloom:   { source: 'random', cooldown: 700 },
+
+  // Emergent — unleashed when a vessel cracks a quarantined section (success on a breach/core
+  // in the matching zone type). Attributed to the causing vessel for the `unleashed` pattern.
+  reactor_pulse:    { source: 'emergent', cooldown: 240, chance: 0.5, cause: { phases: ['BREACH', 'CORE'], zones: ['reactor'] } },
+  nanoswarm_release:{ source: 'emergent', cooldown: 300, chance: 0.6, cause: { phases: ['BREACH', 'CORE'], zones: ['waste'] } },
+  architect_leak:   { source: 'emergent', cooldown: 360, chance: 0.6, cause: { phases: ['BREACH', 'CORE'], zones: ['architect'] } },
+};

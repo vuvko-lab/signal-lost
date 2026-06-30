@@ -23,6 +23,7 @@ function fillPatternTemplate(template, m, ctx) {
     rating: m.rating ? String(m.rating).toUpperCase() : '',
     phase: m.phase || '', culture: m.culture || '',
     count: m.count ?? '', bodies: m.bodies ?? '', clock: m.clock || '',
+    name: m.name || '', zone: m.zone || '',   // phenomenon name + zone (unleashed/cataclysm)
   };
   return template.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? vars[k] : ''));
 }
