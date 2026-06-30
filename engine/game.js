@@ -22,7 +22,7 @@ import {
 } from './clocks.js';
 import { initStore, transact } from './store.js';
 import { addImpression, bumpRelationship, getCharge, sift, incrementalSift, selectUnexpected, forgetWeakestImpression } from './sift.js';
-import { physicallyReachable, meshReachable, meshAccess, commitEdge } from './world.js';
+import { physicallyReachable, meshReachable, meshAccess, isStranded, commitEdge } from './world.js';
 
 const SAVE_KEY = 'signal_lost_save';
 
@@ -1051,6 +1051,10 @@ function resolvePhase(vessel) {
     alliesPresent: allies.length > 0,
     alliesUsingRating: allies[0]?._lastRating || null,
     dangerClockFill: dangerFill(missionClocks(vessel)),
+    // Escapability — does the agent have a way out if this goes wrong? (§13.3, drives how
+    // desperately/cautiously it commits to a consequence-bearing action.)
+    meshIsolated: !meshAccess(state.world, vessel),  // no mesh → can't egocast a doomed body
+    stranded: isStranded(state.world, vessel),       // no passable route out of the node
   };
 
   // Advantage depends on the chosen rating, which resolveAction picks — pre-compute a

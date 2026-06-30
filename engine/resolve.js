@@ -25,6 +25,8 @@ function defaultCtx() {
     hasAdvantage: false,         // matching chassis/item/desire → +1 effect band
     offType: false,              // off-type approach → −1 effect band
     nullifies: null,             // consequence type an item can cancel for free
+    meshIsolated: false,         // no mesh access → can't call for aid, can't egocast (stuck)
+    stranded: false,             // no passable physical route out of the node
   };
 }
 
@@ -80,6 +82,14 @@ export function computeExposure(vessel, phase, ctx = defaultCtx()) {
   // Culture stance: swarm flips on ally presence; others are a flat bias.
   if (vessel.culture === 'swarm') e += ctx.alliesPresent ? -1 : +1;
   else e += stance.position_bias || 0;
+  // No way out raises exposure (§13.3): mesh-isolated = can't call for aid AND can't egocast a
+  // doomed body (death is final); stranded = no physical route out. Network-dependent cultures
+  // (swarm, stochast) feel mesh isolation harder.
+  if (ctx.meshIsolated) {
+    e += 2;
+    if (vessel.culture === 'swarm' || vessel.culture === 'stochast') e += 1;
+  }
+  if (ctx.stranded) e += 2;
   // Carryover from a prior "worse position" consequence (§4.5).
   e += vessel.exposure_carry || 0;
   return e;
@@ -163,6 +173,10 @@ export function deriveConsequence(position, tier, phase) {
 // Culture decides whether to spend Energy to reduce a consequence (§4.6).
 export function decideResist(vessel, ctx = defaultCtx()) {
   if ((vessel.energy ?? 0) <= 0) return false; // can't resist depleted
+  // Cornered with no way out (mesh-isolated → a doomed body can't egocast; or stranded), even
+  // a bold/network-reliant ego fights to avoid the hit — there is no second chance. Survival
+  // instinct overrides the usual culture policy (§13.3 "isolation biases desperate").
+  if (ctx.meshIsolated || ctx.stranded) return true;
   const policy = (CULTURE_STANCE[vessel.culture] || {}).resist;
   switch (policy) {
     case 'always':    return true;
@@ -218,8 +232,11 @@ export function resolveAction(vessel, { phase, clock, ctx } = {}) {
   let position = computePosition(vessel, phase, ctx);
   let effect = computeEffect(bestSkill, ctx);
 
-  // Culture pushes for effect or plays safe for position (§4 trade), unless told not to.
-  const tradePolicy = (CULTURE_STANCE[vessel.culture] || {}).trade;
+  // Culture pushes for effect or plays safe for position (§4 trade), unless told not to. But a
+  // cornered agent with no escape will NOT gamble position for effect — pushers play safe when
+  // mesh-isolated/stranded (a bad outcome it can't egocast away from is not worth the upside).
+  let tradePolicy = (CULTURE_STANCE[vessel.culture] || {}).trade;
+  if ((ctx.meshIsolated || ctx.stranded) && tradePolicy === 'push') tradePolicy = 'none';
   if (tradePolicy && tradePolicy !== 'none' && !ctx.noTrade) {
     ({ position, effect } = tradePositionEffect(position, effect, tradePolicy));
   }

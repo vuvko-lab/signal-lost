@@ -80,4 +80,14 @@ export function meshReachable(world, va, vb) {
 }
 
 // Bodyless / stranded helpers used by the doom + isolation rules (§13.3).
+// Mesh-isolated = no mesh access at all → can't call for aid AND can't egocast out (a doomed
+// body becomes true death). This is the operative "no way to leave" signal agents react to.
 export function isMeshIsolated(world, vessel) { return !meshAccess(world, vessel); }
+
+// Physically stranded = a body with no passable route out of its node. (With the current
+// always-passable lazy graph this is only true in a degenerate one-node world, but the hook is
+// here for when edges can be blocked — §13.6 `passable`.)
+export function isStranded(world, vessel) {
+  if (!vessel || vessel.infomorph || !vessel.location) return false;
+  return physicalNeighbors(world, vessel.location).length === 0;
+}
