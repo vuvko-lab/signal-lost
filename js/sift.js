@@ -1,0 +1,103 @@
+// === STORY SIFTING (redesign §6.2, §7) ===
+// The fact store (js/store.js, DataScript) is the single source of truth for history.
+// This module owns the durable social entities — relationships and impressions, following
+// the WAWLT model — and the retrospective pattern runner that searches the accumulated
+// facts for dramatically-charged patterns (Felt-style story sifting).
+//
+// Entity shapes (all string/number scalars; kind discriminates):
+//   event        { kind:'event', t, type, actor, target, phase, action_rating,
+//                  position, effect, outcome, margin, culture, zone, ... }   (written by game.js)
+//   relationship { kind:'relationship', from, to, charge, role }    charge>0 trust, <0 grudge
+//   impression   { kind:'impression', source, target, value, cause_event_id }
+
+import { db, transact, query, ds } from './store.js';
+import { PATTERNS } from './patterns.js';
+
+// --- relationships & impressions (§6.2) -------------------------------------
+
+// The entity id of the relationship from→to, or null. (DataScript assigns numeric eids.)
+function relationshipEid(from, to) {
+  const res = ds.q(
+    '[:find ?e :in $ ?from ?to :where [?e "kind" "relationship"] [?e "from" ?from] [?e "to" ?to]]',
+    db(), from, to,
+  );
+  return res.length ? res[0][0] : null;
+}
+
+// from's standing toward to (0 if they have no relationship yet).
+export function getCharge(from, to) {
+  const res = ds.q(
+    '[:find ?c :in $ ?from ?to :where [?e "kind" "relationship"] [?e "from" ?from] [?e "to" ?to] [?e "charge" ?c]]',
+    db(), from, to,
+  );
+  return res.length ? res[0][0] : 0;
+}
+
+// Adjust from→to standing by delta, creating the relationship if absent.
+export function bumpRelationship(from, to, delta, role = 'peer') {
+  const eid = relationshipEid(from, to);
+  if (eid != null) {
+    const cur = getCharge(from, to);
+    transact([{ ':db/id': eid, charge: cur + delta }]);
+  } else {
+    transact([{ ':db/id': -1, kind: 'relationship', from, to, charge: delta, role }]);
+  }
+}
+
+// Record an impression (source forms a view about target, caused by an event) and fold
+// its value into the source→target relationship charge (WAWLT: impressions sum into charge).
+export function addImpression(source, target, value, causeEventId, role = 'peer') {
+  transact([{
+    ':db/id': -1, kind: 'impression',
+    source, target, value, cause_event_id: causeEventId ?? -1,
+  }]);
+  bumpRelationship(source, target, value, role);
+}
+
+// All impressions source holds about target, newest cause first is not guaranteed —
+// returns [{value, cause_event_id}].
+export function impressionsOf(source, target) {
+  return ds.q(
+    '[:find ?v ?cause :in $ ?s ?t :where [?e "kind" "impression"] [?e "source" ?s] [?e "target" ?t] [?e "value" ?v] [?e "cause_event_id" ?cause]]',
+    db(), source, target,
+  ).map(([value, cause_event_id]) => ({ value, cause_event_id }));
+}
+
+// Does source hold a grudge (net-negative standing) toward target?
+export function hasGrudge(source, target) {
+  return getCharge(source, target) < 0;
+}
+
+// --- retrospective sifting (§7.2) -------------------------------------------
+
+// Run all patterns over the current store. Returns matched microstories:
+//   [{ pattern, actor, target, text, spawn, surprise }]
+// opts: { focusVesselId, cultureCounts } — live game context a pattern may need
+// (e.g. "Last of a culture" needs current per-culture vessel counts).
+export function sift(opts = {}) {
+  const ctx = {
+    db: db(), q: (qs, ...p) => ds.q(qs, db(), ...p), query, getCharge, hasGrudge,
+    focusVesselId: opts.focusVesselId || null,
+    cultureCounts: opts.cultureCounts || {},
+  };
+  const matches = [];
+  for (const pattern of PATTERNS) {
+    try {
+      const found = pattern.detect(ctx) || [];
+      for (const m of found) {
+        matches.push({
+          pattern: pattern.id,
+          actor: m.actor || null,
+          target: m.target || null,
+          text: pattern.microstory(m, ctx),
+          spawn: pattern.on_match ? pattern.on_match(m, ctx) : null,
+          surprise: m.surprise ?? pattern.surprise ?? 1,
+        });
+      }
+    } catch (_) { /* a pattern failing must not break the tick */ }
+  }
+  return matches;
+}
+
+// Helper for game.js: count current vessels of a culture (used by "Last of a culture").
+export { db as siftDb };

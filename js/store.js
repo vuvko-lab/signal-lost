@@ -39,9 +39,10 @@ export function transact(txData) {
   return ds.transact(getConn(), txData);
 }
 
-// Run a Datalog query against the current db (or a supplied db).
-export function query(q, ...inputs) {
-  return ds.q(q, inputs.length ? inputs[0] : db(), ...inputs.slice(1));
+// Run a Datalog query against the current db. Extra args bind to `:in` params after $.
+//   query('[:find ?c :in $ ?from :where [?e "from" ?from] [?e "charge" ?c]]', vesselId)
+export function query(q, ...params) {
+  return ds.q(q, db(), ...params);
 }
 
 // Expose the raw datascript handle for advanced callers (sift.js).
