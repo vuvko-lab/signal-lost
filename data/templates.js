@@ -580,7 +580,7 @@ export const RELAY_TEMPLATES = {
     'Acidic {weather} eating into relay {designation} shielding. {obstacle} blocking main hatch — using {hardware} to pry it open before chassis integrity drops below {integrity}/10.',
     'Stealth approach to relay {zone} overrun by {npc} swarm. Observing {glitch_event} patrol patterns. {culture_speech} chatter on local band. Infiltrating during low-activity cycle.',
     'Relay control room bathed in faint {energy} glow from cracked core. Radiation levels at {rand:200-800} millisieverts. Found {npc} unit frozen mid-reboot loop, muttering {culture_speech}.',
-    'Countdown initiated: main relay conduit ruptured, leaking corrosive coolant. {Rand:60-180} seconds until cascade failure. Sealing breach with {hardware}, but {integrity} degrading fast.',
+    'Countdown initiated: main relay conduit ruptured, leaking corrosive coolant. {rand:60-180} seconds until cascade failure. Sealing breach with {hardware}, but {integrity} degrading fast.',
     'Electromagnetic storm {weather} scrambling sensors near relay {designation}. {glitch_event} manifesting as phantom heat signatures. {npc} unit nearby is firing at shadows.'
  ],
  FAULT: [
