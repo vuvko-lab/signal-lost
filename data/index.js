@@ -10,6 +10,7 @@ export * from './loot.js';
 export * from './patterns-text.js';
 export * from './pd.js';
 export * from './phenomena.js';
+export * from './registry.js';
 export * from './rules.js';
 export * from './scenes.js';
 export * from './templates.js';
