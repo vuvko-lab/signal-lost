@@ -39,14 +39,14 @@ ego/morph split** (§14), and **public-domain seeding** (§15).
 
 Introduce the build pipeline and vendor DataScript without changing game behavior.
 
-- [ ] `package.json` with esbuild + datascript deps and scripts: `dev` (esbuild serve+watch),
+- [x] `package.json` with esbuild + datascript deps and scripts: `dev` (esbuild serve+watch),
       `build` (bundle to `dist/`), `test` (`node --test`).
-- [ ] `.gitignore`: add `node_modules/`, `dist/`; keep committed `test/`.
-- [ ] esbuild config: bundle `js/main.js` (+ its imports + datascript) → `dist/bundle.js`.
-- [ ] `index.html`: load `dist/bundle.js` (dev: esbuild servedir; ship: bundle in zip).
-- [ ] Seedable RNG in `js/data.js` (`setSeed`/injectable) behind existing `randInt`/`pick`.
-- [ ] First committed test: DataScript round-trip (create conn, transact an entity, query it back).
-- [ ] Update ship command + `CLAUDE.md`/`README.md` "no build step" → "esbuild bundle".
+- [x] `.gitignore`: add `node_modules/`, `dist/`; keep committed `test/`.
+- [x] esbuild config: bundle `js/main.js` (+ its imports + datascript) → `dist/bundle.js`.
+- [x] `index.html`: load `dist/bundle.js` (dev: esbuild servedir; ship: bundle in zip).
+- [x] Seedable RNG in `js/data.js` (`setSeed`/injectable) behind existing `randInt`/`pick`.
+- [x] First committed test: DataScript round-trip (create conn, transact an entity, query it back).
+- [x] Update ship command + `CLAUDE.md`/`README.md` "no build step" → "esbuild bundle".
 - **Go:** `npm run build` produces a working bundle; `npm test` runs and passes; the game boots and
   plays **identically** to pre-M0 (pure infrastructure change, zero gameplay diff).
 
@@ -54,40 +54,40 @@ Introduce the build pipeline and vendor DataScript without changing game behavio
 
 ## M1 — Resolution + clocks (alpha) — design §4, §5, §8 + thin §14 shape
 
-- [ ] **Thin mind/body shape.** Restructure the vessel object so cognitive skills (`interface`,
+- [x] **Thin mind/body shape.** Restructure the vessel object so cognitive skills (`interface`,
       `research`) and body attributes (`actuation`/old `hardware`, `frame`, `power`, `sensors`,
       `mobility`) are separable; add `body_node` (placeholder), `coherence` (unused yet),
       `exposure_carry`, `open_partial_matches: []`. Keep a back-compat accessor so existing code
       reads skills the same way. *Test:* createVessel yields the new shape; old getters still work.
-- [ ] **Constants in `data.js`** (§9): `POSITIONS`, `EFFECTS`, `OUTCOME_BANDS`,
+- [x] **Constants in `data.js`** (§9): `POSITIONS`, `EFFECTS`, `OUTCOME_BANDS`,
       `CONSEQUENCE_SEVERITY[position][tier]`, `CLOCK_SIZES`, `EFFECT_TICKS`, `CULTURE_STANCE`
       (position bias + resist policy + crit policy), `APPROACH_WEIGHTS`.
-- [ ] **`resolveAction(vessel, rating, clock)`** (§4.4) returns `{tier, position, effect, margin,
+- [x] **`resolveAction(vessel, rating, clock)`** (§4.4) returns `{tier, position, effect, margin,
       consequence}`. Replaces `skillCheck`. *Tests:* margin→tier banding (crit/success/partial/miss
       incl. nat-20 and ≥+8); deterministic under seed.
-- [ ] **Approach selection** (§4.1): weighted-random rating choice by culture × chassis × phase.
+- [x] **Approach selection** (§4.1): weighted-random rating choice by culture × chassis × phase.
       *Test:* distribution skews per culture bias over N seeded draws.
-- [ ] **Position heuristic** (§4.2): exposure score → bucket with ±1 jitter. *Test:* exposure
+- [x] **Position heuristic** (§4.2): exposure score → bucket with ±1 jitter. *Test:* exposure
       formula per the table; bucketing boundaries.
-- [ ] **Effect heuristic** (§4.3): quality/scale/mismatch bands, clamp. *Test:* band math.
-- [ ] **Consequence derivation** (§4.5): severity = f(position,tier); type by phase. *Test:* the
+- [x] **Effect heuristic** (§4.3): quality/scale/mismatch bands, clamp. *Test:* band math.
+- [x] **Consequence derivation** (§4.5): severity = f(position,tier); type by phase. *Test:* the
       severity matrix.
-- [ ] **Resistance** (§4.6): Energy as stress pool; `energy_cost = 6 − resist_roll`; culture decides
+- [x] **Resistance** (§4.6): Energy as stress pool; `energy_cost = 6 − resist_roll`; culture decides
       whether to resist; items nullify a type. *Tests:* cost math; culture policy; depleted-energy
       lands full.
-- [ ] **`js/clocks.js`** (new, §5): Clock CRUD, sizing (§5.1), tick rules (§5.2 goal by effect /
+- [x] **`js/clocks.js`** (new, §5): Clock CRUD, sizing (§5.1), tick rules (§5.2 goal by effect /
       danger by severity / crit buy-back), completion dispatch, goal-fill → phase skip, danger-fill
       → phase insert (reuse `buildMissionStructure` splice path). *Tests:* goal fills→skip; danger
       fills→insert FAULT; crit removes a danger tick.
-- [ ] **Structured Event write** (§6.1): every resolution writes an `Event` entity into the
+- [x] **Structured Event write** (§6.1): every resolution writes an `Event` entity into the
       DataScript store (uncapped) **and** mirrors a rendered line into `vessel.log` (keep 100-cap on
       text only). *Test:* store has the event with all fields; text log capped.
-- [ ] **`tick()` rewrite** to the §3 pipeline (choose→position→effect→roll→consequence→resist→
+- [x] **`tick()` rewrite** to the §3 pipeline (choose→position→effect→roll→consequence→resist→
       clocks→write→narrate). No sifting yet.
-- [ ] **Narration re-key** (§8): `PHASE_TEMPLATES[phase]` → `PHASE_TEMPLATES[phase][outcome]`;
+- [x] **Narration re-key** (§8): `PHASE_TEMPLATES[phase]` → `PHASE_TEMPLATES[phase][outcome]`;
       extend `fillTemplate` with `{position}`, `{effect}`, `{outcome}`, `{consequence}`,
       `{clock:name}`. *Test:* a partial outcome pulls from the partial bucket; new tags resolve.
-- [ ] **UI** (`ui.js`): segmented goal/danger clock dials; position/effect label per entry.
+- [x] **UI** (`ui.js`): segmented goal/danger clock dials; position/effect label per entry.
 - **Go (§11 M1):** watching one vessel, the goal clock visibly races the danger clock, a string of
   failures fills doom, and narrated text matches the rolled outcome. M1 is a complete game on its own.
 
@@ -189,3 +189,14 @@ Introduce the build pipeline and vendor DataScript without changing game behavio
   vendored; `node --test` runner with `test/` dir; seedable RNG (`setSeed`/`rand`) in data.js;
   `js/store.js` DataScript wrapper; index.html loads the bundle. 6 tests green; build clean; game
   behavior unchanged (verified: pre-existing simulate crash reproduces identically with/without M0).
+- 2026-06-30: **M1 complete (alpha — a full game on its own).** BitD resolution engine
+  (`js/resolve.js`) + clocks (`js/clocks.js`), wired into `tick()` via `resolvePhase`; thin
+  mind/body vessel fields; structured Events to the fact store; goal-fill phase skip + danger-fill
+  FAULT-insert; outcome-keyed narration (`PHASE_OUTCOME_TEMPLATES` + new fill tags); UI goal/danger
+  dials + outcome badges. Fixed a pre-existing sparse-array crash (18 stray commas) and hardened
+  `pick`. 45 tests green; long simulations clean; visually verified in headless Chromium (goal clock
+  races danger clock, MISS badge matches "Dead air…" narration). Reconciliation note: clock size →
+  tier(1-3) → DC(10/12/14) instead of literal size-as-DC, to keep the outcome ladder intact.
+  Deferred to later milestones: full Mind/Body object split + egocast (M5); world topology (M4);
+  scenes emitting structured facts (M2). Dead `skillCheck`/`PHASE_EFFECTS` removed from game.js
+  (tools/ keep their own copies).
