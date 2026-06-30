@@ -8,9 +8,9 @@ Signal Lost — a zero-player RPG (like Godville) set in a post-human world. AI-
 
 ## Development
 
-**Build step (esbuild).** As of the BitD/sift redesign the game bundles `js/main.js` (plus the
-vendored `datascript` fact store) into `dist/bundle.js`, which `index.html` loads. Source is still
-vanilla ES modules — esbuild only bundles, there is no transpile.
+**Build step (esbuild).** As of the BitD/sift redesign the game bundles `ui/main.js` (plus the
+`engine/`, `data/`, and vendored `datascript`) into `dist/bundle.js`, which `index.html` loads.
+Source is still vanilla ES modules — esbuild only bundles, there is no transpile.
 
 ```bash
 npm install            # one-time: esbuild + datascript
@@ -25,7 +25,7 @@ zip -r signal-lost.zip index.html css/ dist/ assets/ -x "assets/_unused/*"
 ```
 
 **Testing.** Committed unit tests live in `test/` and run on Node's built-in runner (`node --test`,
-zero extra deps). Resolution/sifting are made deterministic via the seedable RNG in `js/data.js`
+zero extra deps). Resolution/sifting are made deterministic via the seedable RNG in `engine/rng.js`
 (`setSeed(n)` / `rand()`); seed before asserting outcomes. The legacy `tests/` dir (gitignored)
 holds the headless `simulate.mjs` scratch harness used by the LLM pipeline.
 
@@ -53,43 +53,67 @@ See `tools/README.md` for full pipeline docs, scoring criteria, and judge calibr
 
 ## Architecture
 
-### Module Responsibilities
+### Three-bucket layout: `engine/`, `data/`, `ui/`
 
-| File | Lines | Role |
-|------|-------|------|
-| `js/game.js` | ~1600 | Game state, phase machine, vessel logic, tick, save/load |
-| `js/data.js` | ~1900 | All narrative content tables (templates, scenes, cultures, loot) |
-| `js/ui.js` | ~800 | DOM rendering, boot screen, vessel columns, dialogs |
-| `js/audio.js` | ~220 | Background music + ambient noise layers |
-| `js/main.js` | ~440 | Entry point, game loop, operator commands, init |
-| `css/style.css` | ~1300 | All styling, CRT effects, responsive layout |
-| `index.html` | ~160 | Single HTML entry point |
+The codebase is split by concern. **`engine/`** is the headless simulation (no DOM), **`data/`**
+is pure content + the mechanics constants, **`ui/`** is the browser app shell.
+
+| Module | Role |
+|------|------|
+| `engine/game.js` | Game state, phase machine, vessel/mind-body logic, `tick()` pipeline, save/load, faction clocks, egocast/sleeve |
+| `engine/resolve.js` | BitD position×effect resolution (`resolveAction`) — replaces the old `skillCheck` |
+| `engine/clocks.js` | Goal/danger clock layer (create, tick, sizing, crit buy-back) |
+| `engine/sift.js` | Story sifting: relationships/impressions + retrospective & incremental pattern runner |
+| `engine/patterns.js` | Sifting pattern + foreshadow **detection logic** (prose lives in data) |
+| `engine/world.js` | Two-graph world model: `physicallyReachable` / `meshReachable` |
+| `engine/store.js` | DataScript fact-store wrapper (uncapped history) |
+| `engine/rng.js` | Seedable RNG (`setSeed`/`rand`/`pick`/`randInt`) |
+| `data/*.js` | Content, one theme per file (see below); `data/index.js` re-exports all |
+| `ui/main.js` | Entry point, game loop, operator commands, init |
+| `ui/ui.js` | DOM rendering, boot screen, vessel columns, clock dials, dialogs |
+| `ui/audio.js` | Background music + ambient noise layers |
+| `css/style.css` | All styling, CRT effects, responsive layout |
+| `index.html` | Single HTML entry point (loads `dist/bundle.js`) |
+
+**`data/` files:** `rules.js` (BitD mechanics constants — NOT prose), `templates.js` (phase/
+outcome/relay/interaction/objective/consequence narration), `scenes.js` (storylets), `patterns-text.js`
+(microstory prose, keyed by pattern id), `cultures.js`, `world.js`, `loot.js`, `phenomena.js`,
+`arcs.js`, `inject.js`, `descriptions.js`, `pd.js` (public-domain seeding), `registry.js`
+(flat addressable template registry), `index.js` (aggregator).
 
 ### Data Flow
 
 ```text
-main.js  ←→  game.js  ←→  data.js
-  ↕            ↕
- ui.js      audio.js
+ui/main.js  ←→  engine/game.js  ←→  data/index.js → data/*.js
+  ↕                 ↕
+ ui/ui.js      engine/{resolve,clocks,sift,world,store,patterns,rng}.js
 ```
 
-- **main.js** registers callbacks with game.js via `setCallbacks()`, then starts interval-based game loop
-- **game.js** runs `tick(vessel)` per vessel on individual timers, calls callbacks for log entries, phase changes, stat changes, global events, and vessel destruction
-- **data.js** exports pure data tables and helper functions (`pick()`, `randInt()`) — no side effects
-- **ui.js** receives events from main.js callbacks and updates the DOM
-- **audio.js** manages ambient noise linked to vessel location tags, crossfading layers
+- **ui/main.js** registers callbacks with game.js via `setCallbacks()`, then starts the game loop
+- **engine/game.js** runs `tick(vessel)` per vessel; calls callbacks for log entries, phase/stat changes, events, destruction
+- **data/** exports pure tables + RNG — no side effects; engine imports content via `data/index.js`
+- **ui/ui.js** receives events from main.js callbacks and updates the DOM
+
+### Editing storylets & templates
+
+All narration uses ONE `{tag}` convention (`fillTemplate` in game.js fills `{designation}`,
+`{zone}`, `{position}`, `{consequence}`, …; sift fills pattern tags `{actor}`, `{target}`, `{rating}`).
+Every bucket is addressable by a registry key — `phase/SIGNAL`, `outcome/SIGNAL/partial`,
+`relay/BREACH`, `interaction/distress`, `pattern/revenant` (see `data/registry.js`). To add a
+template by hand, edit the relevant `data/*.js` file; by script, use `tools/inject.mjs`
+(registry-aware, rollback-safe). Run `node tools/check-vars.mjs` to validate every `{tag}`.
 
 ### Phase Machine
 
 7-phase mission arc per vessel: **IDLE → SIGNAL → TRAVERSE → BREACH → FAULT → CORE → REBOOT**
 
-- Each phase has a random entry count (`PHASE_ENTRY_COUNTS`), tick delay range (`PHASE_TICK_DELAYS`), and stat effects (`PHASE_EFFECTS`)
-- Phase templates come from `PHASE_TEMPLATES[phase]` arrays in data.js
+- Each phase has a random entry count (`PHASE_ENTRY_COUNTS`) and tick delay range (`PHASE_TICK_DELAYS`); stat/clock effects now come from the BitD resolution (`resolvePhase` → `resolveAction`), not the old boolean `PHASE_EFFECTS`
+- Phase templates come from `PHASE_TEMPLATES[phase]` / `PHASE_OUTCOME_TEMPLATES[phase][outcome]` in `data/templates.js`
 - Procedural arc variety via `ARC_STRUCTURES × ARC_MODIFIERS × ENCOUNTER_THEMES`
 
 ### Template System
 
-Templates in data.js use `{variable}` placeholders filled by `fillTemplate()` in game.js:
+Templates in data/templates.js use `{variable}` placeholders filled by `fillTemplate()` in engine/game.js:
 
 - `{designation}`, `{zone}`, `{zone_type}`, `{npc}`, `{loot}`, `{weather}`, `{obstacle}`, `{direction}`, `{creature}`, `{vehicle}`, `{structure}`, `{found_message}`
 - `{rand:N-M}` — inline random integer generation
@@ -122,7 +146,7 @@ Each has: distinct speech patterns, reaction prefixes, faction desires with prio
 
 - No transpilation, no TypeScript — plain JS with ES modules
 - Game state is a single JS object saved to localStorage (key: `signal_lost_save`)
-- Content generation via local tables in `js/data.js` — no external API calls at runtime
+- Content generation via local tables in `data/` — no external API calls at runtime
 - CSS custom properties for theming (terminal green/amber palette)
 - Dark background (`#0a0a0f`), monospace everything
 - No italic usage — color differentiation instead (`.hl-item=#ffd966`, `.hl-speech=#66aa77`)

@@ -2,6 +2,25 @@
 
 Quality assurance and content generation pipeline for narrative templates.
 
+## Architecture (post-restructure)
+
+Content lives in `data/*.js` (one theme per file), addressed by a **flat template registry**
+(`data/registry.js`) — every bucket has a key like `phase/SIGNAL`, `outcome/SIGNAL/partial`,
+`relay/BREACH`, `interaction/distress`, `pattern/revenant`. The pipeline is built on three shared
+pieces so it stays in sync with the game:
+
+- **`sim.mjs`** — drives the **real engine** (`engine/game.js`) headless to produce transcripts.
+  The judge tools import this; they no longer embed a drift-prone copy of the engine, so they
+  always evaluate the game that actually ships.
+- **`inject.mjs`** — registry-aware, rollback-safe injection: `injectTemplate(bucketKey, text)`
+  appends to the right `data/` file via `BUCKET_SOURCES` and `node --check`s afterward, reverting
+  on any syntax break. Replaces the old blind regex that assumed one flat `{PHASE:[…]}` shape.
+- **`check-vars.mjs`** — imports the registry and validates every template's `{tag}`s (covers the
+  nested + pattern buckets the old line-scan silently missed).
+
+Add templates by hand by editing `data/<theme>.js`; by script via `node tools/inject.mjs '<key>'
+'<text>'`, or let `llm-judge.mjs --apply` / `template-tournament.mjs` inject through the registry.
+
 ## Pipeline Overview
 
 Run in this order:
