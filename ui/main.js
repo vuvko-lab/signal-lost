@@ -18,6 +18,7 @@ import {
   updateBootLoadProgress, finishBootLoading, continueBootAfterLoad,
 } from './ui.js';
 
+import { setupDebugView } from './debug.js';
 import { initAudio, preloadAudio } from './audio.js';
 
 import {
@@ -392,6 +393,7 @@ async function init() {
     setupFontSize();
     setupTickSpeed();
     setupAboutScreen();
+    setupDebugView();
     setupTooltips();
     setupMobileResize();
     startGameLoop();
@@ -436,6 +438,7 @@ async function init() {
     setupFontSize();
     setupTickSpeed();
     setupAboutScreen();
+    setupDebugView();
     setupTooltips();
     setupMobileResize();
     startGameLoop();

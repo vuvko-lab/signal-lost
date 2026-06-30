@@ -483,6 +483,45 @@ html, body {
 .mind-infomorph { color: var(--purple); text-shadow: 0 0 4px var(--purple); }
 .mind-body { color: var(--cyan); }
 
+/* === DEBUG / WORLD INSPECTOR (read-only overlay) === */
+#debug-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(0, 0, 0, 0.82);
+  display: flex; align-items: center; justify-content: center;
+}
+#debug-overlay.hidden { display: none; }
+#debug-panel {
+  width: min(96vw, 1100px); max-height: 90vh; display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--green-dark);
+  box-shadow: 0 0 24px rgba(0, 255, 65, 0.15); font-family: var(--font-ui);
+}
+#debug-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 12px; border-bottom: 1px solid var(--border);
+  color: var(--green); letter-spacing: 1px;
+}
+#debug-header .about-version { color: var(--text-dim); }
+#debug-close { background: none; border: none; color: var(--text-dim); font-size: 1.4em; cursor: pointer; }
+#debug-close:hover { color: var(--red); }
+#debug-tabs { display: flex; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.dbg-tab {
+  background: transparent; border: 1px solid var(--border); color: var(--text-dim);
+  padding: 3px 12px; cursor: pointer; font-family: var(--font-ui); letter-spacing: 1px; font-size: var(--fs-base);
+}
+.dbg-tab.active { color: var(--green); border-color: var(--green-dark); background: rgba(0, 255, 65, 0.06); }
+#debug-body { overflow: auto; padding: 10px 12px; }
+.dbg-table { width: 100%; border-collapse: collapse; font-size: var(--fs-base); }
+.dbg-table th { text-align: left; color: var(--text-dim); border-bottom: 1px solid var(--border); padding: 3px 8px; position: sticky; top: 0; background: var(--panel); }
+.dbg-table td { padding: 2px 8px; border-bottom: 1px solid rgba(26, 58, 26, 0.4); color: var(--text); white-space: nowrap; }
+.dbg-table tr.dbg-field td { color: var(--text-dim); }
+.dbg-table tr.dbg-info td { color: var(--purple); }
+.dbg-table tr.dbg-isolated td { color: var(--red); }
+.dbg-names { white-space: normal; color: var(--text-dim) !important; }
+.dbg-subhead { color: var(--cyan); letter-spacing: 1px; margin: 12px 0 4px; }
+.dbg-edges { color: var(--text-dim); font-size: var(--fs-base); line-height: 1.5; }
+.dbg-note { color: var(--text-dim); font-size: var(--fs-base); margin-top: 10px; }
+#debug-btn { color: var(--cyan); }
+
 /* === Outcome badge + tint on resolved log entries (§8) === */
 .outcome-badge {
   font-family: var(--font-ui);

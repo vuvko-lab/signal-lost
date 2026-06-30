@@ -30,6 +30,7 @@
         <span class="banner-row banner-row-top">
           <button id="font-down-btn" title="Decrease font size">A-</button>
           <button id="font-up-btn" title="Increase font size">A+</button>
+          <button id="debug-btn" title="World inspector (debug): agents, locations, connectivity">DBG</button>
           <button id="about-btn" title="About this game">?</button>
         </span>
         <span class="banner-row banner-row-bottom">
@@ -93,6 +94,18 @@
     </div>
 
     <!-- About overlay -->
+    <!-- Debug / world inspector (read-only) -->
+    <div id="debug-overlay" class="hidden">
+      <div id="debug-panel">
+        <div id="debug-header">
+          <span>WORLD INSPECTOR <span class="about-version">debug · read-only · live</span></span>
+          <button id="debug-close">&times;</button>
+        </div>
+        <div id="debug-tabs"></div>
+        <div id="debug-body"></div>
+      </div>
+    </div>
+
     <div id="about-overlay" class="hidden">
       <div id="about-panel">
         <div id="about-header">
