@@ -418,6 +418,60 @@ html, body {
   margin-bottom: 2px;
 }
 
+/* === BitD CLOCKS — goal vs danger dials (redesign §5) === */
+.vessel-clocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.2);
+}
+.clock-dial {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);
+}
+.clock-name {
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-dim);
+}
+.clock-segs { display: inline-flex; gap: 2px; }
+.clock-seg {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--green-dark);
+  border-radius: 50%;
+  background: transparent;
+}
+.clock-goal .clock-name { color: var(--cyan); }
+.clock-goal .clock-seg { border-color: rgba(0, 229, 255, 0.5); }
+.clock-goal .clock-seg.filled { background: var(--cyan); box-shadow: 0 0 4px var(--cyan); }
+.clock-danger .clock-name { color: var(--red); }
+.clock-danger .clock-seg { border-color: rgba(255, 51, 51, 0.5); }
+.clock-danger .clock-seg.filled { background: var(--red); box-shadow: 0 0 4px var(--red); }
+.clock-idle { color: var(--text-dim); font-size: var(--fs-base); font-family: var(--font-ui); }
+
+/* === Outcome badge + tint on resolved log entries (§8) === */
+.outcome-badge {
+  font-family: var(--font-ui);
+  font-size: 0.7em;
+  font-weight: bold;
+  letter-spacing: 1px;
+  padding: 0 3px;
+  border-radius: 2px;
+}
+.out-crit    { color: #000; background: var(--cyan); }
+.out-success { color: var(--green); border: 1px solid var(--green-dark); }
+.out-partial { color: var(--amber); border: 1px solid var(--amber); }
+.out-miss    { color: var(--red); border: 1px solid var(--red); }
+.log-entry.outcome-miss { border-left: 2px solid rgba(255, 51, 51, 0.35); padding-left: 4px; }
+.log-entry.outcome-partial { border-left: 2px solid rgba(255, 176, 0, 0.3); padding-left: 4px; }
+.log-entry.outcome-crit { border-left: 2px solid rgba(0, 229, 255, 0.4); padding-left: 4px; }
+
 /* Relay mission objective — cyan accent */
 .vessel-objective.relay-objective {
   border-left: 3px solid var(--cyan);

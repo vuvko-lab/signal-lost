@@ -269,6 +269,7 @@ export function createVesselColumn(vessel) {
       <span class="obj-label">OBJECTIVE</span>
       ${objective}
     </div>
+    <div class="vessel-clocks" id="clocks-${vessel.id}">${renderClocksHTML(vessel)}</div>
     </div><!-- /vessel-details-panel -->
     <div class="vessel-log" id="log-${vessel.id}"></div>
     <div class="vessel-phase">
@@ -402,8 +403,13 @@ function appendLogEntryDOM(container, entry) {
   let cls = 'log-entry';
   if (entry.isEvent) cls += ' event-entry glitch-entry';
   if (entry.isDmg) cls += ' dmg-entry';
+  if (entry.outcome) cls += ` outcome-${entry.outcome}`;  // crit/success/partial/miss tint
   div.className = cls;
-  div.innerHTML = `<span class="timestamp">[${entry.time}]</span> ${highlightLogText(entry.text)}`;
+  // Position/effect badge so the operator can read the BitD roll at a glance (§8).
+  const badge = entry.outcome
+    ? `<span class="outcome-badge out-${entry.outcome}" title="${entry.position || ''} · ${entry.effect || ''} effect">${entry.outcome.toUpperCase()}</span> `
+    : '';
+  div.innerHTML = `<span class="timestamp">[${entry.time}]</span> ${badge}${highlightLogText(entry.text)}`;
   const wasAtBottom = isNearBottom(container);
   container.appendChild(div);
   if (wasAtBottom) {
@@ -424,12 +430,45 @@ export function appendLogEntry(vesselId, entry) {
   }
 }
 
+// Render the goal vs danger clocks as segmented dials (redesign §5 — the mission is a
+// race between objective and doom; surface both). The active phase's danger clock is shown
+// alongside the single goal clock for the arc.
+export function renderClocksHTML(vessel) {
+  const m = vessel.mission;
+  const dials = [];
+  if (m?.goal_clock) dials.push(clockDial(m.goal_clock, 'goal'));
+  const danger = m?.danger_clocks?.[m.phase];
+  if (danger) dials.push(clockDial(danger, 'danger'));
+  if (!dials.length) return '<span class="clock-idle">— no active clocks —</span>';
+  return dials.join('');
+}
+
+function clockDial(clock, kind) {
+  const segs = [];
+  for (let i = 0; i < clock.size; i++) {
+    segs.push(`<span class="clock-seg${i < clock.filled ? ' filled' : ''}"></span>`);
+  }
+  return `<div class="clock-dial clock-${kind}" title="${escAttr(clock.name)} ${clock.filled}/${clock.size}">`
+    + `<span class="clock-name">${escAttr(clock.name)}</span>`
+    + `<span class="clock-segs">${segs.join('')}</span>`
+    + `</div>`;
+}
+
+export function updateClocks(vesselId) {
+  const vessel = getVessel(vesselId);
+  if (!vessel) return;
+  const el = document.getElementById(`clocks-${vesselId}`);
+  if (el) el.innerHTML = renderClocksHTML(vessel);
+}
+
 export function updateStats(vesselId) {
   const vessel = getVessel(vesselId);
   if (!vessel) return;
 
   const col = document.getElementById(`col-${vesselId}`);
   if (!col) return;
+
+  updateClocks(vesselId);
 
   // Update bars
   const hpBar = col.querySelector('.stat-bar-fill.hp');
