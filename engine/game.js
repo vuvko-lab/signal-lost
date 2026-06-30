@@ -380,10 +380,20 @@ export function connectFromField() {
   const idx = randInt(0, state.world.field.length - 1);
   const agent = state.world.field.splice(idx, 1)[0];
   agent.nextTick = Date.now() + randInt(3, 6) * 1000;  // resume on connect
+  // The feed starts with the LATEST state, not the agent's whole background history: the UI
+  // renders only entries from here on. (The full history still lives in the agent + fact store.)
+  agent.monitor_from = agent.log.length;
   state.vessels.push(agent);
   // Keep the field stocked so the operator can always tune to someone new.
   if (state.world.field.length < FIELD_MIN) seedField(FIELD_MIN - state.world.field.length);
   return agent;
+}
+
+// Top the field back up to FIELD_MIN — call periodically since background agents can die.
+export function maintainField() {
+  if (!state?.world) return;
+  if (!state.world.field) state.world.field = [];
+  if (state.world.field.length < FIELD_MIN) seedField(FIELD_MIN - state.world.field.length);
 }
 
 // Operator disconnects from an agent: it returns to the field ALIVE (still exists, dormant) —
@@ -804,13 +814,14 @@ function fillInteractionTemplate(template, vessel, other) {
 }
 
 function checkInteraction(vessel) {
-  if (!state || state.vessels.length < 2) return;
+  if (!state) return;
 
   // 25% chance per tick to trigger an interaction
   if (rand() > 0.25) return;
 
-  // Find candidates — other vessels that share something
-  const others = state.vessels.filter(v => v.id !== vessel.id);
+  // Candidates are ALL agents (monitored + the autonomous field), not just watched ones —
+  // the world's social life runs whether the operator is looking or not.
+  const others = allKnownAgents().filter(v => v.id !== vessel.id);
   if (others.length === 0) return;
 
   // Build weighted candidate list, gated by the two graphs (§13.3): physical encounters
@@ -1035,7 +1046,7 @@ function resolvePhase(vessel) {
   const goal = vessel.mission.goal_clock;
   const danger = getDangerClock(vessel, phase);
 
-  const allies = state ? state.vessels.filter(v => v.id !== vessel.id && v.location === vessel.location) : [];
+  const allies = state ? allKnownAgents().filter(v => v.id !== vessel.id && v.location === vessel.location) : [];
   const ctx = {
     alliesPresent: allies.length > 0,
     alliesUsingRating: allies[0]?._lastRating || null,
@@ -1279,15 +1290,25 @@ function handleInfomorphTick(vessel) {
 }
 
 // Final removal — the mind is gone (no transfer possible / coherence spent).
+// Remove an agent from wherever it lives (monitored vessels OR the un-monitored field).
+// Returns 'monitored' | 'field' | null. Background-living field agents can die too, so death
+// paths must not assume state.vessels.
+function removeAgent(vessel) {
+  let idx = state.vessels.indexOf(vessel);
+  if (idx !== -1) { state.vessels.splice(idx, 1); return 'monitored'; }
+  idx = (state.world.field || []).indexOf(vessel);
+  if (idx !== -1) { state.world.field.splice(idx, 1); return 'field'; }
+  return null;
+}
+
 function trueDeath(vessel) {
   const deathEntry = { time: formatTime(Date.now()),
     text: `[MIND LOST] ${vessel.designation} — no mesh, no transfer. The mind is gone with the body. Signal terminated.`,
     phase: vessel.mission.phase, isEvent: true };
   vessel.log.push(deathEntry);
   if (onLogEntry) onLogEntry(vessel.id, deathEntry);
-  if (onVesselDestroyed) onVesselDestroyed(vessel.id);
-  const idx = state.vessels.indexOf(vessel);
-  if (idx !== -1) state.vessels.splice(idx, 1);
+  const where = removeAgent(vessel);
+  if (where === 'monitored' && onVesselDestroyed) onVesselDestroyed(vessel.id);  // UI only for watched
   save();
   return deathEntry;
 }
@@ -1538,6 +1559,10 @@ export function tick(vessel) {
   if (onLogEntry) onLogEntry(vessel.id, entry);
   if (onStatsChange) onStatsChange(vessel.id);
 
+  // Bound the per-agent text log (auxiliary pushes — dmg/loot/interaction — can exceed the
+  // per-push cap; field agents run indefinitely, so cap once per tick to keep memory flat).
+  if (vessel.log.length > 120) vessel.log.splice(0, vessel.log.length - 120);
+
   save();
   return entry;
 }
@@ -1545,14 +1570,15 @@ export function tick(vessel) {
 // Build the live context the foreshadow (incremental) detectors need: vessels whose danger
 // clock is one tick from full, and grudge-carrying vessels now sharing a location (§7.3).
 function buildLiveSiftContext() {
+  const agents = allKnownAgents();
   const nearDoom = [];
   const coLocated = [];
-  for (const v of state.vessels) {
+  for (const v of agents) {
     const dc = v.mission.danger_clocks?.[v.mission.phase];
     if (dc && dc.size - dc.filled === 1) nearDoom.push({ actor: v.id, clock: dc.name });
   }
-  for (const a of state.vessels) {
-    for (const b of state.vessels) {
+  for (const a of agents) {
+    for (const b of agents) {
       if (a.id !== b.id && a.location && a.location === b.location) {
         coLocated.push({ a: a.id, b: b.id });
       }
@@ -1565,12 +1591,13 @@ function buildLiveSiftContext() {
 // expected one (§7.3 "Select the Unexpected"). A per-pattern cooldown + decaying recent-count
 // keep any single pattern from dominating the feed.
 function maybeSurfaceMicrostory(vessel) {
-  if (!state || state.vessels.length === 0) return;
+  if (!state) return;
   if (rand() > 0.18) return;  // throttle sifting cost + narrative spam
 
+  const agents = allKnownAgents();
   const cultureCounts = {};
-  for (const v of state.vessels) cultureCounts[v.culture] = (cultureCounts[v.culture] || 0) + 1;
-  const nameOf = (id) => state.vessels.find(v => v.id === id)?.designation || id;
+  for (const v of agents) cultureCounts[v.culture] = (cultureCounts[v.culture] || 0) + 1;
+  const nameOf = (id) => agents.find(v => v.id === id)?.designation || id;
   const cultureClockFill = {};
   for (const [c, clk] of Object.entries(state.world.faction_clocks || {})) {
     cultureClockFill[c] = clk.size ? clk.filled / clk.size : 0;
@@ -1603,7 +1630,7 @@ function maybeSurfaceMicrostory(vessel) {
   // Act on any spawn the pattern requested (faction/mission/bias reshaping).
   applyMicrostorySpawn(chosen);
 
-  const host = state.vessels.find(v => v.id === chosen.actor) || vessel;
+  const host = allKnownAgents().find(v => v.id === chosen.actor) || vessel;
   const entry = {
     time: formatTime(Date.now()),
     text: chosen.text,
@@ -1640,11 +1667,11 @@ function applyMicrostorySpawn(match) {
   const spawn = match.spawn;
   if (!spawn) return;
   if (spawn.kind === 'bias_desperate') {
-    for (const v of state.vessels) {
+    for (const v of allKnownAgents()) {
       if (v.culture === spawn.culture) v.exposure_carry = (v.exposure_carry || 0) + 2;
     }
   } else if (spawn.kind === 'mission_hint' && spawn.vessel) {
-    const v = state.vessels.find(x => x.id === spawn.vessel);
+    const v = allKnownAgents().find(x => x.id === spawn.vessel);
     if (v) v.mission.repair_hint = spawn.reason;
   }
 }
@@ -1873,16 +1900,19 @@ function firePhenomenon(phenomenon, opts = {}) {
   if (state.global_events.history.length > 5) state.global_events.history.shift();
   state.global_events.cooldowns[id] = Date.now();
 
+  // Phenomena hit the whole world (monitored + field), not only watched vessels.
+  const affected = allKnownAgents();
+
   // The world keeps moving: nudge the leading culture's faction agenda (§5.3).
   const counts = {};
-  for (const v of state.vessels) counts[v.culture] = (counts[v.culture] || 0) + 1;
+  for (const v of affected) counts[v.culture] = (counts[v.culture] || 0) + 1;
   const lead = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
   if (lead) tickFactionClock(lead[0], 1);
 
-  // How many monitored vessels were already cornered (danger clock ≥75%) — context the
-  // sifter uses for "the cataclysm hit while they were already exposed".
+  // How many agents were already cornered (danger clock ≥75%) — context the sifter uses for
+  // "the cataclysm hit while they were already exposed".
   let exposedCount = 0;
-  for (const v of state.vessels) if (dangerFill(missionClocks(v)) >= 0.75) exposedCount++;
+  for (const v of affected) if (dangerFill(missionClocks(v)) >= 0.75) exposedCount++;
 
   // Structured fact (§6.1, §7) — phenomena are now siftable.
   state.event_seq = (state.event_seq || 0) + 1;
@@ -1895,7 +1925,7 @@ function firePhenomenon(phenomenon, opts = {}) {
     exposed_count: exposedCount,
   }]);
 
-  for (const vessel of state.vessels) {
+  for (const vessel of affected) {
     if (phenomenon.effect.integrity) vessel.integrity = Math.max(0, Math.min(10, vessel.integrity + phenomenon.effect.integrity));
     if (phenomenon.effect.energy) vessel.energy = Math.max(0, Math.min(10, vessel.energy + phenomenon.effect.energy));
     if (phenomenon.effect.satellite) state.world.satellite_health = Math.max(0, Math.min(5, state.world.satellite_health + phenomenon.effect.satellite));
@@ -1915,10 +1945,9 @@ function firePhenomenon(phenomenon, opts = {}) {
     if (onStatsChange) onStatsChange(vessel.id);
   }
 
-  // Vessel destruction after applying damage.
-  for (let i = state.vessels.length - 1; i >= 0; i--) {
-    const v = state.vessels[i];
-    if (v.integrity <= 0) {
+  // Destruction after applying damage — handles monitored and field agents alike.
+  for (const v of [...affected]) {
+    if (v.integrity <= 0 && !v.infomorph) {
       const deathEntry = {
         time: formatTime(Date.now()),
         text: `[VESSEL LOST] ${v.designation} — integrity critical. All systems offline. Signal terminated.`,
@@ -1926,8 +1955,8 @@ function firePhenomenon(phenomenon, opts = {}) {
       };
       v.log.push(deathEntry);
       if (onLogEntry) onLogEntry(v.id, deathEntry);
-      if (onVesselDestroyed) onVesselDestroyed(v.id);
-      state.vessels.splice(i, 1);
+      const where = removeAgent(v);
+      if (where === 'monitored' && onVesselDestroyed) onVesselDestroyed(v.id);
     }
   }
 

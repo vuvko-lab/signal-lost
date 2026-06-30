@@ -1,7 +1,7 @@
 // === MAIN ENTRY POINT ===
 
 import {
-  createWorld, createVessel, connectFromField, load, tick, checkGlobalEvent,
+  createWorld, createVessel, connectFromField, maintainField, load, tick, checkGlobalEvent,
   getState, getVessel, setCallbacks, boostVessel, pingVessel, injectCommand,
   checkSatDecay, getSatHealth, checkWorldThreats,
 } from '../engine/game.js';
@@ -45,17 +45,22 @@ function startGameLoop() {
     if (!state) return;
 
     const now = Date.now();
-    for (const vessel of [...state.vessels]) {
+    // Tick monitored vessels AND the autonomous field — the world lives whether or not the
+    // operator is watching it (approach A). Field agents have no UI column, so their callbacks
+    // safely no-op; their history accrues for when the operator tunes in.
+    const field = state.world?.field || [];
+    for (const vessel of [...state.vessels, ...field]) {
       if (now >= vessel.nextTick) {
         tick(vessel);
       }
     }
   }, 1000);
 
-  // Global event check — every 5 seconds
+  // Global event check + keep the field stocked (background agents can die) — every 5 seconds
   globalEventInterval = setInterval(() => {
     checkGlobalEvent();
     checkWorldThreats();
+    maintainField();
   }, 5000);
 
   // SAT natural decay — every 90-120 seconds

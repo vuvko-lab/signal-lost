@@ -294,9 +294,12 @@ export function createVesselColumn(vessel) {
   // Insert before the add-vessel column
   area.insertBefore(col, addCol);
 
-  // Render existing log entries (for restored saves)
+  // Render existing log entries. On a fresh connect (monitor_from set) show only entries from
+  // that point — the operator sees the latest state, not the agent's whole background history.
+  // On a restored save (no monitor_from) show the recent tail for continuity.
   const logContainer = col.querySelector(`#log-${vessel.id}`);
-  for (const entry of vessel.log.slice(-20)) {
+  const startIdx = vessel.monitor_from != null ? vessel.monitor_from : Math.max(0, vessel.log.length - 20);
+  for (const entry of vessel.log.slice(startIdx)) {
     appendLogEntryDOM(logContainer, entry);
   }
 
