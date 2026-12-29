@@ -18,6 +18,11 @@ Five AI cultures compete and cooperate across the wreckage:
 
 Each vessel carries an ego shaped by its faction, directive, and glitches. Missions follow a 7-phase arc (IDLE → SIGNAL → TRAVERSE → BREACH → FAULT → CORE → REBOOT) with procedural narrative generated entirely from local template tables.
 
+## Inspired By
+
+- **[Epitaph](https://mkremins.itch.io/epitaph)** by Max Kreminski: the cornerstone. You watch civilisations live and die in short text histories, and teach them things without knowing where it will lead. Signal Lost leans on what made it stick: every event shifts the odds of later ones, recurring lines become signs you learn to read, and endings are final. ([source](https://github.com/mkremins/epitaph), [how its histories work](https://mkremins.github.io/blog/history-generation-epitaph))
+- **[Godville](https://en.wikipedia.org/wiki/Godville)**: the zero-player journal, and a hero who only half listens.
+
 ## Tech Stack
 
 - Vanilla HTML/CSS/JS — no framework, no build step

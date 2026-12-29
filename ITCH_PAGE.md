@@ -100,6 +100,7 @@ You have limited influence:
 
 ## Credits
 
+- Inspired by [Epitaph](https://mkremins.itch.io/epitaph) by Max Kreminski, a cornerstone for this game, and [Godville](https://en.wikipedia.org/wiki/Godville)
 - Music: [GloryToTheMachine](https://glorytothemachine.itch.io/) — CC BY 4.0
 - Ambient: [Freesound](https://freesound.org) and [OpenGameArt](https://opengameart.org) contributors
 - Icons: SunGraphica — Free

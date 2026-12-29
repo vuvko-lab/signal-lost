@@ -38,6 +38,7 @@ A browser-based zero-player RPG (ZPG) in the spirit of [Godville](https://en.wik
 
 ### Game Design
 
+- [Epitaph](https://mkremins.itch.io/epitaph) by Max Kreminski ([source](https://github.com/mkremins/epitaph), [history generation](https://mkremins.github.io/blog/history-generation-epitaph))
 - [Godville - Wikipedia](https://en.wikipedia.org/wiki/Godville)
 - [Godville (Game) - GodWiki](https://wiki.godvillegame.com/Godville_(Game))
 - [AI Apocalyptic Dark Fantasy Jam](https://itch.io/jam/ai-apocalyptic-dark-fantasy-jam-)
