@@ -13,7 +13,7 @@ Date.now = () => now;
 
 const G = await import('../js/game.js');
 const { living, entity } = await import('../js/world.js');
-const { CULTURE_KEYS } = await import('../js/data.js');
+const { WORDS } = await import('../js/storylets.js');
 
 const args = process.argv.slice(2);
 const arg = (name, def) => { const i = args.indexOf(`--${name}`); return i === -1 ? def : Number(args[i + 1]); };
@@ -92,7 +92,7 @@ if (process.send) {
   console.log(`trials                held ${share('full')}, at a cost ${share('cost')}, failed ${share('miss')}`);
   const rate = f => (Object.entries(drawn).filter(([k]) => f(k)).reduce((n, [, c]) => n + c, 0) / all.length).toFixed(1);
   console.log(`per world             ${rate(k => k.startsWith('call_'))} calls, ${rate(k => k === 'cast_out') / 2} minds sent, ${Object.keys(drawn).filter(k => k.startsWith('st_')).map(k => `${rate(x => x === k)} ${k.slice(3)}`).join(', ')}, ${rate(k => k === 'w_unsealed')} disasters`);
-  console.log(`never drawn           ${G.STORYLETS.filter(s => !drawn[s.id]).map(s => s.id).join(', ') || 'none'}`);
+  console.log(`never drawn           ${G.STORYLETS.filter(s => !drawn[s.id] && !['BOOST', 'PING', 'INJECT'].includes(s.section)).map(s => s.id).join(', ') || 'none'}`);
 
   const failures = all.flatMap(r => r.bad);
   const check = (name, ok) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); if (!ok) failures.push(name); };
@@ -101,23 +101,24 @@ if (process.send) {
   check('a seed replays the same journal', one === journal(runWorld(5, 1).world));
   check('another seed does not', one !== journal(runWorld(6, 1).world));
 
-  // An operator who presses everything.
-  const did = { steady: 0, callBack: 0, teach: 0 };
+  // An operator who supports whoever is in trouble, in every way there is.
+  const did = { boost: 0, ping: 0, inject: 0 };
+  let n = 0;
   const { world } = runWorld(7, 3, w => {
     if (w.operator.signal < 1) return;
-    if (now % 3 && w.operator.signal >= 2) {
-      const key = CULTURE_KEYS[(now / 1000) % CULTURE_KEYS.length];
-      const idea = G.teachable(key)[0];
-      if (idea && G.teach(key, idea).ok) did.teach++;
-      return;
-    }
-    const open = living().filter(a => a.mission.pending && !a.mission.steady && !a.mission.turnBack);
-    const call = open.find(a => a.mission.pending.storylet.section === 'CALL');
-    const at = call || open[0];
-    if (at) { const act = call || at.mission.count % 2 === 0 ? 'callBack' : 'steady'; if (G[act](at.id).ok) did[act]++; }
+    const open = living().filter(a => a.mission.pending);
+    const at = open.find(a => a.mission.pending.storylet.section === 'CALL') || open[0];
+    if (!at) return;
+    const { say } = WORDS[Math.floor(n / 3) % WORDS.length];
+    const act = at.mission.pending.storylet.section === 'CALL' ? 'inject' : Object.keys(did)[n % 3];
+    n++;
+    if (G[act](at.id, act !== 'inject' ? undefined : at.mission.pending.storylet.section === 'CALL' ? 'turn back' : `[[x|${say}]] {self}`).ok) did[act]++;
   });
-  check(`operator actions work (${JSON.stringify(did)})`, Object.values(did).every(n => n > 0) && problems(world).length === 0);
-  check('a vessel can be told to abandon a call', world.entries.some(e => e.storylet === 'call_turned'));
+  const has = f => world.entries.some(f);
+  check(`support works (${JSON.stringify(did)})`, Object.values(did).every(x => x > 0) && problems(world).length === 0);
+  check('tools and boosts are used in trials', has(e => e.used?.includes('a clear band')) && has(e => /^a (?!clear)/.test(e.used || '')));
+  check('a message can turn a vessel back', has(e => e.storylet === 'end_withdrew') && has(e => e.storylet === 'call_turned'));
+  check('a message can choose the next story', has(e => e.section === 'SIGNAL' && e.because && world.entries.find(x => x.id === e.because)?.section === 'INJECT'));
 
   for (const f of failures.slice(0, 20)) console.log(`  ${f}`);
   console.log(`${((realNow() - started) / 1000).toFixed(1)} s`);

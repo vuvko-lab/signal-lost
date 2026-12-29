@@ -1,8 +1,7 @@
 // === UI RENDERING ===
 
 import { CULTURES, CULTURE_DESCRIPTIONS, PHASE_DESCRIPTIONS, STAT_DESCRIPTIONS } from './data.js';
-import { IDEAS } from './storylets.js';
-import { getState, getVessel, locationOf, objectiveOf, stopWatching, teachable } from './game.js';
+import { getState, getVessel, locationOf, objectiveOf, stopWatching } from './game.js';
 import { today } from './world.js';
 
 // Escape strings for safe use in HTML attributes
@@ -73,8 +72,13 @@ export function gamePrompt(message, placeholder) {
     overlay.classList.remove('hidden');
     input.focus();
 
+    const onKey = (e) => {
+      if (e.key === 'Enter') submit('ok');
+      if (e.key === 'Escape') submit('cancel');
+    };
     const submit = (result) => {
       overlay.classList.add('hidden');
+      input.removeEventListener('keydown', onKey);
       resolve(result === 'ok' ? input.value : null);
     };
 
@@ -82,10 +86,7 @@ export function gamePrompt(message, placeholder) {
       btn.addEventListener('click', () => submit(btn.dataset.result), { once: true });
     });
 
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') submit('ok');
-      if (e.key === 'Escape') submit('cancel');
-    }, { once: true });
+    input.addEventListener('keydown', onKey);
   });
 }
 
@@ -225,15 +226,14 @@ export function entryHTML(e) {
   const chain = (e.chain || []).map(id => getState().entries.find(x => x.id === id)).filter(Boolean)
     .map(x => `<button class="entry-cause" data-entry="${x.id}">&#8627; ${esc(x.label)}, ${stamp(x)}</button>`).join('');
   const because = cause ? `<button class="entry-cause" data-entry="${cause.id}">&#8627; ${esc(cause.label)}, ${stamp(cause)}</button>` : '';
+  const used = e.used ? `<div class="entry-used">With ${esc(e.used)}.</div>` : '';
   const tier = e.tier ? `<span class="tier tier-${e.tier}">${TIER_NAMES[e.tier]}</span>` : '';
   const trial = e.trial?.open ? `
     <div class="trial" data-agent="${e.agent}">
       <span class="trial-record">${trialRecord(e.trial.past)}${e.trial.lethal && !e.trial.cast ? ' <span class="lethal">The hull would not survive a failure.</span>' : ''}</span>
-      <button class="cmd-btn trial-steady" title="Add 3 to the coming roll. Costs 1 signal.">Steady</button>
-      ${e.trial.cast ? '' : `<button class="cmd-btn trial-back" title="${e.trial.call ? 'Tell it not to go. The other will remember.' : 'Break off the mission.'} Costs 1 signal.">Call back</button>`}
     </div>` : '';
   return `<div class="entry-head"><span class="timestamp">${stamp(e)}</span> <span class="entry-label">${esc(e.label)}</span> ${tier}</div>
-    <div class="entry-text">${renderText(e.text)}</div>${because}${chain}${trial}`;
+    <div class="entry-text">${renderText(e.text)}</div>${used}${because}${chain}${trial}`;
 }
 
 // === VESSEL COLUMNS ===
@@ -278,7 +278,7 @@ export function createVesselColumn(vessel) {
       </div>
       <div class="vessel-location"></div>
       <div class="vessel-objective"></div>
-      <div class="vessel-teach"></div>
+      <div class="vessel-support"></div>
     </div>
     <div class="vessel-log" id="log-${vessel.id}"></div>
     <div class="vessel-phase">
@@ -312,6 +312,8 @@ export function createVesselColumn(vessel) {
     removeVesselTab(vessel.id);
     showFirstVessel();
   });
+
+  col.addEventListener('click', () => { if (getVessel(vessel.id) && !getVessel(vessel.id).lost) selectVessel(vessel.id); });
 
   updateVessel(vessel.id);
   return col;
@@ -367,14 +369,15 @@ export function appendLogEntry(vesselId, entry) {
   else showNewMessageIndicator(container);
 }
 
-// "The Swarm could learn mercy, or fire." Shared by columns and codex pages.
-export function teachHTML(key) {
-  const faction = getState().factions[key];
-  const ideas = teachable(key);
-  if (!ideas.length) return '';
-  const links = ideas.map(i => `<a href="#" class="teach-link" data-faction="${key}" data-idea="${i}">${IDEAS[i].name}</a>`);
-  const list = links.length > 1 ? `${links.slice(0, -1).join(', ')} or ${links.at(-1)}` : links[0];
-  return `${esc(faction.name.charAt(0).toUpperCase() + faction.name.slice(1))} could learn ${list}.`;
+// What the operator has already given it.
+const SKILL_NAMES = { hardware: 'HW', interface: 'IF', research: 'RS' };
+function supportText(v) {
+  const list = [
+    v.mission.boosted && 'clear band (+3 next trial)',
+    ...Object.entries(v.tools).map(([skill, t]) => `${esc(t.name)} (+2 ${SKILL_NAMES[skill]})`),
+    v.whisper && 'your message in mind',
+  ].filter(Boolean);
+  return list.length ? `HAS ${list.join(', ')}` : '';
 }
 
 export function updateVessel(vesselId) {
@@ -392,7 +395,7 @@ export function updateVessel(vesselId) {
   for (const [key, value] of Object.entries(v.skills)) set(`[data-skill="${key}"]`, String(value));
   set('.vessel-location', `LOC: ${esc(locationOf(v))}`);
   set('.vessel-objective', `<span class="obj-label">MISSION</span>${renderText(objectiveOf(v))}`);
-  setTeach(col.querySelector('.vessel-teach'), v.culture);
+  set('.vessel-support', supportText(v));
 
   const m = v.mission;
   const label = col.querySelector('.phase-label');
@@ -404,24 +407,47 @@ export function updateVessel(vesselId) {
   col.querySelector('.phase-segments').innerHTML = sections.map((p, i) =>
     `<div class="phase-seg${i < at ? ' completed' : i === at ? ' active' : ''}" data-tooltip="${esc(PHASE_DESCRIPTIONS[p])}"></div>`).join('');
 
-  // Trials that have been decided, or acted on, no longer offer a choice.
+  // A trial that has been decided is no longer open.
   for (const el of col.querySelectorAll('.trial')) {
     const entry = m.pending?.entry;
     const open = entry && el.closest('.log-entry').dataset.entry === String(entry.id);
     if (!open) el.remove();
-    else if (m.steady || m.turnBack) el.innerHTML = `<span class="trial-record">${m.steady ? 'You held the signal steady.' : 'You asked it to come back.'}</span>`;
-    else for (const b of el.querySelectorAll('button')) b.disabled = getState().operator.signal < 1 || getState().sat === 0;
   }
 }
 
-export function setTeach(el, key) {
-  const html = teachHTML(key);
-  if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
-  const { operator, sat } = getState();
-  el.classList.toggle('off', operator.signal < 2 || sat === 0);
+// === OPERATOR ===
+
+let selected = null;
+export const selectedVessel = () => selected;
+
+export function selectVessel(id) {
+  selected = id;
+  document.querySelectorAll('.vessel-col').forEach(c => c.classList.toggle('selected', c.dataset.vesselId === id));
+  updateTarget();
 }
 
-// === OPERATOR ===
+// The bottom bar always says whom the support goes to, and when it matters most.
+function updateTarget() {
+  const v = getVessel(selected);
+  const { operator, sat } = getState();
+  const trial = v?.mission.pending;
+  document.getElementById('cmd-target').innerHTML = v && !v.lost ? `SUPPORT <strong>${esc(v.name)}</strong>${trial ? `: ${esc(trial.storylet.label)}` : ''}` : 'SUPPORT: none';
+  document.getElementById('bottom-bar').classList.toggle('at-trial', !!trial);
+  for (const b of document.querySelectorAll('.support-btn')) b.disabled = !v || v.lost || sat === 0 || operator.signal < 1;
+}
+
+// Asks for a message. The suggestions are words this vessel could act on now.
+export function askMessage(name, words) {
+  const asked = gamePrompt(`Leave a message for ${name}. It will find it, and may act on it.`, 'Say anything');
+  const box = document.createElement('div');
+  box.id = 'dialog-words';
+  box.innerHTML = words.map(w => `<button class="word-btn">${esc(w)}</button>`).join('');
+  const input = document.getElementById('dialog-input');
+  input.maxLength = 80;
+  input.after(box);
+  box.addEventListener('click', e => { if (e.target.matches('.word-btn')) { input.value = e.target.textContent; input.focus(); } });
+  return asked.finally(() => box.remove());
+}
 
 export function updateOperator() {
   const w = getState();
@@ -431,14 +457,17 @@ export function updateOperator() {
   status.className = w.sat === 0 ? 'dark-mode' : w.sat <= 2 ? 'critical' : w.sat <= 3 ? 'degraded' : '';
   document.getElementById('bottom-bar').classList.toggle('sat-dark-mode', w.sat === 0);
   document.getElementById('operator-status').innerHTML =
-    `${esc(w.operator.id)} &middot; DAY ${today()} &middot; <span data-tooltip="What you can still spend. Steadying or calling back a vessel costs 1, teaching a faction costs 2. It returns with time while the uplink holds.">SIGNAL ${'&#9679;'.repeat(w.operator.signal)}${'&#9675;'.repeat(3 - w.operator.signal)}</span>`;
+    `${esc(w.operator.id)} &middot; DAY ${today()} &middot; <span data-tooltip="What you can still spend. Boost, Ping and Inject cost 1 each. It returns with time while the uplink holds.">SIGNAL ${'&#9679;'.repeat(w.operator.signal)}${'&#9675;'.repeat(3 - w.operator.signal)}</span>`;
+  updateTarget();
 }
 
 const REASONS = {
   dark: 'The uplink is dark. Nothing you send arrives.',
   signal: 'Not enough signal. It returns with time.',
   lost: 'The message was lost on a weak uplink.',
-  closed: 'The moment has passed.',
+  closed: 'There is no one there to receive it.',
+  boosted: 'Its band is already clear. That lasts until its next trial.',
+  empty: 'Nothing was sent.',
 };
 
 let noticeTimer = null;
@@ -616,6 +645,7 @@ export function addVesselTab(vessel) {
 }
 
 export function switchToVesselTab(vesselId) {
+  selectVessel(vesselId);
   const tabBar = document.getElementById('vessel-tabs');
 
   // Update tab active state

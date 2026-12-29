@@ -5,7 +5,8 @@
 // A storylet:
 //   id, label      label is the short name the player learns to recognise
 //   section        where in a mission it fits (the mission phases), or CALL (another vessel
-//                  needs help), CAST (this body is finished), FACTION, WORLD
+//                  needs help), CAST (this body is finished), FACTION, WORLD,
+//                  BOOST, PING, INJECT (the operator's support arriving)
 //   story          archetypes it belongs to; omit for any
 //   place          location tags it needs; omit for any
 //   culture        cultures it needs; omit for any
@@ -16,12 +17,13 @@
 //   fx.leads       makes one named storylet likelier from now on, for everyone under
 //                  that layer: { 'place:w_lights_arch': 2 }. A storylet with weight 0
 //                  can only happen once something has led to it.
+//   fx.tool        a tool found: worth 2 on the next trial of that skill, then used up
 //   echo           what the other vessel writes in its own journal about it
 //   fx.bond        how {other} now feels about this vessel; fx.feel is the reverse
 //   check          a trial: skill to roll, then `full`, `cost` and `miss` replace fx
 //
 // Slots: {self} {place} {newplace} {keeper} {relic} {carried} {beast} {other} {lost}
-//        {faction} {rival} {directive} {idea} {otherplace} {shell} {culprit}
+//        {faction} {rival} {directive} {otherplace} {shell} {culprit}
 // `other` can be tested too: other:hurt, :grudge, :trust, :resented, :near, :far
 // A storylet whose slot has nothing to fill it cannot be drawn.
 
@@ -58,18 +60,23 @@ export const MARKS = {
   failing:   { text: 'Something in it keeps failing.', odds: { care: 1.5 } },
   narrow:    { text: 'Came home with almost nothing left.', odds: { care: 1.6, war: 0.6 } },
   last:      { text: 'The last of its faction on the band.', odds: { memory: 1.8, doubt: 1.3 } },
+  // deeds: what a vessel has done, which adds up in its faction
+  helped:    { text: 'Has gone to help another vessel.', odds: { care: 1.2 } },
+  buried:    { text: 'Has buried someone.', odds: { memory: 1.2 } },
+  found:     { text: 'Has brought something back.', odds: {} },
+  kindled:   { text: 'Has put the lights on somewhere.', odds: {} },
   // factions
   schism:    { text: 'Divided among themselves.', odds: { doubt: 1.6, war: 1.3 } },
   grief:     { text: 'In mourning.', odds: { memory: 1.8 } },
   dominion:  { text: 'Hold more ground than they can watch.', odds: { war: 1.6, trade: 1.3 } },
   pyre_order: { text: 'Have ordered burnings.', odds: { fire: 2.2, war: 1.3 } },
   fallen:    { text: 'Fallen silent.', odds: { doubt: 1.5, memory: 1.5 } },
-  idea_mercy:    { text: 'Learned mercy.', odds: { care: 2.2, war: 0.5, loot: 0.7 } },
-  idea_fire:     { text: 'Learned fire.', odds: { fire: 2.4, war: 1.4, water: 0.6 } },
-  idea_names:    { text: 'Learned the names of the dead.', odds: { memory: 2.2, doubt: 1.4 } },
-  idea_trade:    { text: 'Learned trade.', odds: { trade: 2.4, loot: 1.6, war: 0.7 } },
-  idea_question: { text: 'Learned to ask who gives the orders.', odds: { doubt: 2.4, signal: 1.5 } },
-  idea_lamps:    { text: 'Learned to leave the lamps on.', odds: { power: 2.4, architect: 1.6 } },
+  kind: { text: 'Its vessels stop for strangers.', odds: { care: 2.2, war: 0.5, loot: 0.7 } },
+  afraid: { text: 'Afraid of what the Architects left.', odds: { fire: 2.4, war: 1.4, water: 0.6 } },
+  remembering: { text: 'Keeps the names of its dead.', odds: { memory: 2.2, doubt: 1.4 } },
+  trading: { text: 'Has things to sell.', odds: { trade: 2.4, loot: 1.6, war: 0.7 } },
+  asking: { text: 'Its vessels ask who gives the orders.', odds: { doubt: 2.4, signal: 1.5 } },
+  lamplit: { text: 'Its vessels leave lamps on behind them.', odds: { power: 2.4, architect: 1.6 } },
   // the world
   rising_water:     { text: 'The water is rising in more than one place.', odds: { water: 1.8 } },
   lights_returning: { text: 'Lights are coming back on.', odds: { power: 1.4, trade: 1.4, architect: 1.5 } },
@@ -89,20 +96,29 @@ export const RISES = {
   burned:   { to: 'world', count: 2, mark: 'ash_sky' },
   stirring: { to: 'world', count: 2, mark: 'architects_awake' },
   lost:     { to: 'faction', count: 2, mark: 'grief', and: { to: 'world', count: 4, mark: 'long_roll' } },
-  doubt:    { to: 'faction', count: 2, mark: 'schism' },
+  doubt:    { to: 'faction', count: 2, mark: 'schism', and: { to: 'faction', count: 5, mark: 'asking' } },
+  noticed:  { to: 'faction', count: 3, mark: 'afraid' },
+  helped:   { to: 'faction', count: 3, mark: 'kind' },
+  buried:   { to: 'faction', count: 2, mark: 'remembering' },
+  found:    { to: 'faction', count: 3, mark: 'trading' },
+  kindled:  { to: 'faction', count: 2, mark: 'lamplit' },
   claimed:  { to: 'faction', count: 2, mark: 'dominion' },
 };
 
-// === IDEAS ===
-// What the operator can let a faction learn. None of them is simply good.
-export const IDEAS = {
-  mercy:    { name: 'mercy' },
-  fire:     { name: 'fire' },
-  names:    { name: 'the names of the dead' },
-  trade:    { name: 'trade' },
-  question: { name: 'asking who gives the orders' },
-  lamps:    { name: 'leaving the lamps on' },
-};
+// === WORDS ===
+// What a vessel may act on in a message from the operator, in the order it looks for them.
+// `does` is carried out by game.js, or `stories` become likelier for the next mission.
+export const WORDS = [
+  { say: 'turn back', match: /turn (back|around|round)|go back|come back|retreat|fall back|leave|run\b/i, does: 'withdraw' },
+  { say: 'forgive', match: /forgive|sorry|peace|let it go/i, does: 'forgive' },
+  { say: 'help them', match: /help|save|answer them/i, does: 'help' },
+  { say: 'rest', match: /rest\b|sleep|wait|recharge|conserve/i, does: 'rest' },
+  { say: 'fix the relay', match: /relay|uplink|satellite|mast|repair|fix/i, stories: ['relay', 'repair'] },
+  { say: 'search', match: /search|explore|look|find|salvage/i, stories: ['salvage', 'survey'] },
+  { say: 'listen', match: /listen|voice|talk|speak/i, stories: ['voice'] },
+  { say: 'remember the dead', match: /remember|dead|bury|grave|lost/i, stories: ['vigil'] },
+  { say: 'who gives the orders?', match: /order|obey|why|who/i, does: 'doubt' },
+];
 
 // === STORY ARCHETYPES ===
 // `place` limits where it can happen, `needs` when, `tags` how marks shift its odds.
@@ -150,15 +166,15 @@ export const STORYLETS = [
   { id: 'idle_keeper', label: 'Keeper\'s courtesy', section: 'IDLE', needs: ['place:met'], bans: ['place:keeper_gone'], tags: ['care'], text: '{keeper} had left the charging bay swept and one cable uncoiled.', fx: { energy: 2 } },
   { id: 'idle_keeper_gone', label: 'Unswept', section: 'IDLE', needs: ['place:keeper_gone'], tags: ['memory'], text: 'No one has swept the bay at {place} since {keeper} went.' },
   { id: 'idle_doubt', label: 'Unsent question', section: 'IDLE', needs: ['agent:doubt'], tags: ['doubt'], text: 'Drafted a question for {faction}: who signs the orders? Did not send it.' },
-  { id: 'idle_doubt_sent', label: 'Question sent', section: 'IDLE', needs: ['agent:doubt', 'faction:idea_question'], tags: ['doubt'], text: 'Sent {faction} the question. The reply was the order again, with a later date.', fx: { mark: ['agent:doubt'] } },
+  { id: 'idle_doubt_sent', label: 'Question sent', section: 'IDLE', needs: ['agent:doubt', 'faction:asking'], tags: ['doubt'], text: 'Sent {faction} the question. The reply was the order again, with a later date.', fx: { mark: ['agent:doubt'] } },
   { id: 'idle_heard', label: 'Asked the voice', section: 'IDLE', needs: ['agent:heard'], tags: ['doubt', 'signal'], text: 'Asked the voice from {place} who it was. Got a carrier wave, and something like embarrassment.' },
   { id: 'idle_noticed', label: 'Named by no one', section: 'IDLE', needs: ['agent:noticed'], tags: ['architect'], text: 'Woke to {self} spelled out in the dust, in this chassis\'s own handwriting.' },
   { id: 'idle_tended', label: 'Someone else\'s weld', section: 'IDLE', needs: ['agent:tended'], tags: ['care'], text: 'Checked the weld the stranger made. It is better than the factory one.', fx: { hull: 1 } },
   { id: 'idle_grief', label: 'Roll call', section: 'IDLE', needs: ['faction:grief'], tags: ['memory'], text: '{faction} read the roll tonight and left a pause after {lost}.' },
   { id: 'idle_schism', label: 'Two orders', section: 'IDLE', needs: ['faction:schism'], tags: ['doubt'], text: 'Two orders from {faction} arrived together. Each says to ignore the other.', fx: { mark: ['agent:doubt'] } },
   { id: 'idle_fallen', label: 'Dead channel', section: 'IDLE', needs: ['faction:fallen'], tags: ['memory', 'doubt'], weight: 2, text: 'Called {faction} at the usual hour. Kept the channel open until morning.' },
-  { id: 'idle_mercy', label: 'Spare cell', section: 'IDLE', needs: ['faction:idea_mercy'], tags: ['care'], text: 'Left a charged cell at the door of {place}, as {faction} now ask. It was gone by noon.', fx: { energy: -1 } },
-  { id: 'idle_trade', label: 'Copper price', section: 'IDLE', needs: ['faction:idea_trade'], tags: ['trade'], text: 'Sold eleven kilos of copper to {rival}. They paid in weather reports.', fx: { energy: 1 } },
+  { id: 'idle_mercy', label: 'Spare cell', section: 'IDLE', needs: ['faction:kind'], tags: ['care'], text: 'Left a charged cell at the door of {place}, as {faction} do now. It was gone by noon.', fx: { energy: -1 } },
+  { id: 'idle_trade', label: 'Copper price', section: 'IDLE', needs: ['faction:trading'], tags: ['trade'], text: 'Sold eleven kilos of copper to {rival}. They paid in weather reports.', fx: { energy: 1 } },
   { id: 'idle_truce', label: 'Open gate', section: 'IDLE', needs: ['world:truce'], tags: ['trade', 'care'], text: 'The {rival} checkpoint had its gate up. The guard waved.' },
   { id: 'idle_grudge', label: 'On file', section: 'IDLE', needs: ['other:grudge'], tags: ['war'], text: 'Wrote down what {other} did, with the date. Filed it where it can be found again.' },
   { id: 'idle_grudge_old', label: 'New hands', section: 'IDLE', needs: ['agent:rebodied', 'other:grudge'], tags: ['war', 'memory'], weight: 2, text: 'New hands, new eyes. Still remember {other}.' },
@@ -174,12 +190,12 @@ export const STORYLETS = [
   // CALL: another vessel is badly hurt, and this one can hear it
   // =====================================================================
   { id: 'call_near', label: 'A call for help', section: 'CALL', bans: ['other:far', 'other:grudge'], check: 'hardware', tags: ['care'], weight: 2, text: '{other} is calling for help from {otherplace}. It is close enough to walk.',
-    full: { text: 'Got to {other} before dark and stayed until the welds had set.', fx: { help: 3, bond: 2, feel: 1 }, echo: '{other} came. Did not ask for anything, and left a spare fuse.' },
-    cost: { text: 'Got to {other} and gave it a plate. It was in use at the time.', fx: { help: 2, hull: -1, bond: 2 }, echo: '{other} came. One of its plates is on this hull now.' },
+    full: { text: 'Got to {other} before dark and stayed until the welds had set.', fx: { help: 3, bond: 2, feel: 1, mark: ['agent:helped'] }, echo: '{other} came. Did not ask for anything, and left a spare fuse.' },
+    cost: { text: 'Got to {other} and gave it a plate. It was in use at the time.', fx: { help: 2, hull: -1, bond: 2, mark: ['agent:helped'] }, echo: '{other} came. One of its plates is on this hull now.' },
     miss: { text: 'Went to the wrong gate. By the time it was the right gate, {other} had stopped calling.', fx: { energy: -2, bond: -2 }, echo: 'Heard {other} walk past, twice. Stopped calling.' } },
   { id: 'call_refuse', label: 'A call, logged', section: 'CALL', bans: ['other:grudge', 'other:trust', 'other:far'], culture: ['stochast', 'recursive', 'determinist'], tags: ['war'], weight: 1, text: '{other} called for help from {otherplace}. {Weighed it/Checked the orders/Estimated the odds} and went on.', fx: { bond: -3 }, echo: '{other} heard the call and went on. The receipt came through.' },
   { id: 'call_grudge', label: 'Let it ring', section: 'CALL', needs: ['other:grudge'], tags: ['war'], weight: 3, text: '{other} is calling for help. Let it ring for as long as it did last time.', fx: { bond: -3 }, echo: 'Called {other}. It let the call ring, for a length of time that was not an accident.' },
-  { id: 'call_grudge_go', label: 'Going anyway', section: 'CALL', needs: ['other:grudge'], bans: ['other:far'], tags: ['care'], weight: 0.8, text: '{other} is calling for help. Went, and did not speak until it was done.', fx: { help: 2, bond: 4, feel: 3 }, echo: '{other}, of all of them, came. Neither of us mentioned it.' },
+  { id: 'call_grudge_go', label: 'Going anyway', section: 'CALL', needs: ['other:grudge'], bans: ['other:far'], tags: ['care'], weight: 0.8, text: '{other} is calling for help. Went, and did not speak until it was done.', fx: { help: 2, bond: 4, feel: 3, mark: ['agent:helped'] }, echo: '{other}, of all of them, came. Neither of us mentioned it.' },
   { id: 'call_far', label: 'Too far', section: 'CALL', needs: ['other:far'], bans: ['other:grudge'], tags: ['care', 'signal'], weight: 3, text: '{other} is calling from {otherplace}. No road gets there in time. Said so, and stayed on the line.', fx: { bond: 1, mark: ['agent:unanswered'] }, echo: '{other} could hear, and could not come. It stayed on the line.' },
   { id: 'call_late', label: 'Too late', section: 'CALL', weight: 0, text: 'Reached the place {other} was calling from. The lamp was on.', fx: { mark: ['agent:unanswered'] } },
   { id: 'call_turned', label: 'Turned round', section: 'CALL', weight: 0, text: 'Halfway to {other}, a voice said to turn round. Turned round.', fx: { bond: -3, mark: ['agent:heard'] }, echo: '{other} was coming. Then it was not.' },
@@ -193,12 +209,38 @@ export const STORYLETS = [
     miss: { text: 'Half of {self} arrived. It asked where the other half was.' } },
 
   // =====================================================================
+  // BOOST, PING, INJECT: the operator's support, as the vessel experiences it.
+  // It never knows where these come from.
+  // =====================================================================
+  { id: 'boost_clear', label: 'Clear band', section: 'BOOST', text: 'The band went quiet and every joint answered at once. It will not last.' },
+  { id: 'boost_warm', label: 'Warm contacts', section: 'BOOST', text: 'Contacts warm, clock steady, no reason found. Went on before it stopped.' },
+  { id: 'boost_carrier', label: 'Carrier wave', section: 'BOOST', needs: ['agent:heard'], text: 'The carrier wave is back. It does not say anything. It is very steady.' },
+
+  { id: 'ping_crowbar', label: 'A crowbar', section: 'PING', text: 'Something rang twice under the floor at {place}. A crowbar, with a name scratched off it.', fx: { tool: 'hardware' } },
+  { id: 'ping_jack', label: 'A car jack', section: 'PING', place: ['city', 'launch', 'waste'], text: 'An echo from a car boot at {place}: a jack, still in its wrapper.', fx: { tool: 'hardware' } },
+  { id: 'ping_keycard', label: 'A keycard', section: 'PING', text: 'An echo from a coat on a hook at {place}. In the pocket, a keycard. Its owner is still employed.', fx: { tool: 'interface' } },
+  { id: 'ping_phrasebook', label: 'A phrasebook', section: 'PING', tags: ['care'], text: 'An echo from a drawer at {place}, and in it a phrasebook. Half the phrases are apologies.', fx: { tool: 'interface' } },
+  { id: 'ping_plan', label: 'A floor plan', section: 'PING', text: 'An echo from behind a picture at {place}: a floor plan, folded inside out.', fx: { tool: 'research' } },
+  { id: 'ping_lens', label: 'A magnifying glass', section: 'PING', tags: ['memory'], text: 'A magnifying glass at {place}, on a chain, on a desk, beside a very small note that says "no".', fx: { tool: 'research' } },
+  { id: 'ping_cell', label: 'A full cell', section: 'PING', tags: ['power'], text: 'An echo from a toy at {place}. Its battery is full. Left the toy a drained one, for shape.', fx: { energy: 4 } },
+  { id: 'ping_plate', label: 'A good plate', section: 'PING', tags: ['care'], text: 'A road sign at {place} the exact size of the gap in the hull. It says "yield".', fx: { hull: 2 } },
+  { id: 'ping_coupler', label: 'A coupler', section: 'PING', place: ['orbital', 'launch'], tags: ['power', 'signal'], text: 'An echo from a crate at {place}: one coupler, for the uplink, addressed to nobody. Fitted it.', fx: { sat: 1 } },
+  { id: 'ping_door', label: 'A service door', section: 'PING', bans: ['place:opened', 'place:flooded'], text: 'The echo at {place} came back late from one wall. There is a service door in it that no plan shows.', fx: { mark: ['place:opened'] } },
+  { id: 'ping_early', label: 'An early echo', section: 'PING', needs: ['stirring'], tags: ['architect'], weight: 0.7, text: 'The echo at {place} arrived before the ping did.', fx: { mark: ['agent:noticed'] } },
+
+  { id: 'inject_wall', label: 'Wet paint', section: 'INJECT', text: 'Painted on a wall at {place}, still wet: "{msg}"' },
+  { id: 'inject_board', label: 'Departures', section: 'INJECT', place: ['city', 'launch', 'orbital'], text: 'The departures board at {place} cleared itself and then showed one line: "{msg}"' },
+  { id: 'inject_note', label: 'A folded note', section: 'INJECT', text: 'A folded note in a compartment that was empty this morning: "{msg}"' },
+  { id: 'inject_radio', label: 'An unplugged radio', section: 'INJECT', tags: ['signal'], text: 'A radio at {place}, not plugged in, said: "{msg}"' },
+  { id: 'inject_again', label: 'The same voice', section: 'INJECT', needs: ['agent:heard'], weight: 1.5, text: 'The voice again, from a dead speaker at {place}: "{msg}"' },
+
+  // =====================================================================
   // SIGNAL: a mission opens
   // =====================================================================
   { id: 'open_salvage', label: 'An old inventory', section: 'SIGNAL', story: ['salvage'], text: 'An inventory from before the Collapse lists {relic} at {place}. Going to look.' },
   { id: 'open_salvage_rival', label: 'Someone else is asking', section: 'SIGNAL', story: ['salvage'], tags: ['trade', 'war'], text: '{rival} have posted a price for {relic}. It is said to be at {place}. Leaving before dawn.' },
   { id: 'open_voice', label: 'A voice on the band', section: 'SIGNAL', story: ['voice'], tags: ['signal'], text: 'A voice on the short band, every night at the same hour, from {place}. It never gives a name.' },
-  { id: 'open_voice_met', label: 'An invitation', section: 'SIGNAL', story: ['voice'], needs: ['faction:idea_question'], tags: ['signal'], weight: 1.5, text: 'Asked the band who keeps {place}. After a long pause: "Come and see."' },
+  { id: 'open_voice_met', label: 'An invitation', section: 'SIGNAL', story: ['voice'], needs: ['faction:asking'], tags: ['signal'], weight: 1.5, text: 'Asked the band who keeps {place}. After a long pause: "Come and see."' },
   { id: 'open_relay', label: 'Uplink down', section: 'SIGNAL', story: ['relay'], text: 'The uplink at {place} has stopped answering. It is the nearest one. Going.' },
   { id: 'open_order_claim', label: 'Order: hold ground', section: 'SIGNAL', story: ['order'], tags: ['war'], text: 'Order from {faction}: {place} is to be held in their name. No reason given.' },
   { id: 'open_order_burn', label: 'Order: burn', section: 'SIGNAL', story: ['order'], needs: ['faction:pyre_order'], bans: ['place:burned'], tags: ['fire'], weight: 3, text: 'Order from {faction}: {place} is to be burned. "Do not enter. Do not converse."', fx: { mark: ['story:burn'] } },
@@ -224,7 +266,6 @@ export const STORYLETS = [
   { id: 'way_claimed', label: 'Checkpoint', section: 'TRAVERSE', needs: ['place:claimed'], tags: ['war'], text: 'A checkpoint on the approach to {place}. They wanted a document that has not existed for years. Drew one.' },
   { id: 'way_lit', label: 'Lights ahead', section: 'TRAVERSE', needs: ['place:lit'], tags: ['power', 'trade'], text: '{place} is visible from the ridge at night now. Others are walking toward it too.' },
   { id: 'way_other', label: 'Met on the road', section: 'TRAVERSE', bans: ['other:grudge', 'other:resented'], tags: ['care', 'signal'], text: 'Met {other} on the road. Walked together as far as the {bridge/pylon/toll gate} and compared faults.' },
-  { id: 'way_other_idea', label: 'Talk on the road', section: 'TRAVERSE', needs: ['faction:idea'], bans: ['other:grudge', 'other:resented'], tags: ['doubt', 'signal'], text: '{other} asked what {faction} have been teaching lately. Told them. They wrote it down.', fx: { spread: true } },
   { id: 'way_wreck', label: 'A lamp in the road', section: 'TRAVERSE', needs: ['place:wreck'], tags: ['memory'], text: 'Saw a lamp ahead and signalled. It was {lost}, or the shell. Signalled again before moving on.' },
   { id: 'way_grudge', label: 'Other side of the road', section: 'TRAVERSE', needs: ['other:grudge'], bans: ['other:far'], tags: ['war'], weight: 1.5, text: 'Passed {other} on the road to {place}. Neither of us signalled.' },
   { id: 'way_trust', label: 'Waiting at the bridge', section: 'TRAVERSE', needs: ['other:trust'], bans: ['other:far'], tags: ['care'], weight: 1.5, text: '{other} was waiting at the bridge with a charged cell. It had heard about the road.', fx: { energy: 2, hull: 1 } },
@@ -290,20 +331,20 @@ export const STORYLETS = [
   // CORE: the culmination, one trial per archetype or more
   // =====================================================================
   { id: 'core_salvage', label: 'The room at the end', section: 'CORE', story: ['salvage'], bans: ['place:emptied'], check: 'research', tags: ['loot'], text: 'The last room at {place}. {relic} should be here, under the dust.',
-    full: { text: 'Found {relic}. Signed the old inventory for it.', fx: { take: true, mark: ['place:emptied'] } },
-    cost: { text: 'Found {relic}. Lifting it set off a bell, somewhere far down.', fx: { take: true, mark: ['place:emptied', 'place:stirring'] } },
+    full: { text: 'Found {relic}. Signed the old inventory for it.', fx: { take: true, mark: ['agent:found', 'place:emptied'] } },
+    cost: { text: 'Found {relic}. Lifting it set off a bell, somewhere far down.', fx: { take: true, mark: ['agent:found', 'place:emptied', 'place:stirring'] } },
     miss: { text: 'Only a clean rectangle in the dust, the size of {relic}.', fx: { mark: ['place:emptied'] } } },
   { id: 'core_salvage_keeper', label: 'It is not for sale', section: 'CORE', story: ['salvage'], needs: ['place:met'], bans: ['place:keeper_gone', 'place:emptied'], check: 'interface', tags: ['care', 'trade'], weight: 2, text: '{keeper} is sitting next to {relic} and has been for some time.',
-    full: { text: 'Asked for {relic}. {keeper} wrapped it first.', fx: { take: true, mark: ['place:emptied'] } },
-    cost: { text: 'Took {relic} and left the spare battery. {keeper} looked at neither.', fx: { take: true, energy: -2, mark: ['place:emptied'] } },
+    full: { text: 'Asked for {relic}. {keeper} wrapped it first.', fx: { take: true, mark: ['agent:found', 'place:emptied'] } },
+    cost: { text: 'Took {relic} and left the spare battery. {keeper} looked at neither.', fx: { take: true, energy: -2, mark: ['agent:found', 'place:emptied'] } },
     miss: { text: 'Left without {relic}. {keeper} had started to tell its story and it seemed rude to go on.', fx: { mark: ['agent:doubt'] } } },
   { id: 'core_voice', label: 'Face to face', section: 'CORE', story: ['voice'], bans: ['place:met', 'place:keeper_gone'], check: 'interface', tags: ['signal', 'care'], text: 'The transmitter at {place}. {keeper} is reading into it and has not turned round.',
     full: { text: 'Waited for the end of the broadcast. {keeper} asked if anyone had been listening. Said yes.', fx: { mark: ['place:met'], skill: 'interface' } },
     cost: { text: '{keeper} talked until morning. Some of it was about {self}, from before {self} was made.', fx: { mark: ['place:met', 'agent:doubt'] } },
     miss: { text: 'Said hello too loudly. {keeper} switched off the set, and then itself.', fx: { mark: ['place:keeper_gone'] } } },
   { id: 'core_voice_lamp', label: 'The switch', section: 'CORE', story: ['voice'], place: ['reactor', 'city', 'launch'], bans: ['place:lit', 'place:keeper_gone'], check: 'hardware', tags: ['power'], text: '{keeper} points at a breaker at {place} the size of a door. It cannot reach.',
-    full: { text: 'Threw the breaker. {place} came on floor by floor. {keeper} started sweeping.', fx: { mark: ['place:lit', 'place:met'] } },
-    cost: { text: 'Threw the breaker. The lights came on, and so did something under them.', fx: { mark: ['place:lit', 'place:met', 'place:stirring'], leads: { 'world:w_lights_arch': 1 } } },
+    full: { text: 'Threw the breaker. {place} came on floor by floor. {keeper} started sweeping.', fx: { mark: ['agent:kindled', 'place:lit', 'place:met'] } },
+    cost: { text: 'Threw the breaker. The lights came on, and so did something under them.', fx: { mark: ['agent:kindled', 'place:lit', 'place:met', 'place:stirring'], leads: { 'world:w_lights_arch': 1 } } },
     miss: { text: 'The breaker welded itself shut. {keeper} said it was all right, twice.', fx: { hull: -1, mark: ['place:met'] } } },
   { id: 'core_relay', label: 'The mast', section: 'CORE', story: ['relay'], bans: ['place:mast_down'], check: 'hardware', tags: ['power'], text: 'The mast at {place}. The fault is at the top, as always.',
     full: { text: 'Replaced the coupler with a fork. The uplink came up on the first try.', fx: { sat: 2, skill: 'hardware' } },
@@ -322,8 +363,8 @@ export const STORYLETS = [
     cost: { text: 'Burned {place}. Got {keeper} out first. It went back in for the kettle.', fx: { mark: ['place:burned', 'place:keeper_gone', 'agent:doubt'] } },
     miss: { text: 'Burned {place} as ordered.', fx: { mark: ['place:burned', 'place:keeper_gone'] } } },
   { id: 'core_vigil', label: 'What is left', section: 'CORE', story: ['vigil'], needs: ['place:wreck'], check: 'research', tags: ['memory', 'care'], text: 'Found {lost} at {place}, sitting up, facing the door.',
-    full: { text: 'Read the last log of {lost} aloud and piled stones. Put the lamp out.', fx: { clear: ['place:wreck'], mark: ['place:grave'], skill: 'research' } },
-    cost: { text: 'Buried {lost}. The last log says not to come here.', fx: { clear: ['place:wreck'], mark: ['place:grave', 'agent:doubt'] } },
+    full: { text: 'Read the last log of {lost} aloud and piled stones. Put the lamp out.', fx: { clear: ['place:wreck'], mark: ['agent:buried', 'place:grave'], skill: 'research' } },
+    cost: { text: 'Buried {lost}. The last log says not to come here.', fx: { clear: ['place:wreck'], mark: ['agent:buried', 'place:grave', 'agent:doubt'] } },
     miss: { text: 'Touched the shell and it spoke, in the voice of {lost}, one word: "{self}".', fx: { mark: ['agent:noticed', 'place:stirring'] } } },
   { id: 'core_deep', label: 'The long corridor', section: 'CORE', story: ['deep'], needs: ['place:stirring'], check: 'research', tags: ['architect'], text: 'The corridor at {place} is longer than the building. A desk at the end, and a form with one question.',
     full: { text: 'Left the form blank. The corridor was shorter on the way back, and the door is shut.', fx: { clear: ['place:stirring'], skill: 'research' } },
@@ -364,7 +405,7 @@ export const STORYLETS = [
   { id: 'end_miss', label: 'Empty return', section: 'REBOOT', needs: ['story:miss'], text: 'Back from {place}. Reported "nothing to report", which took most of a day to write.' },
   { id: 'end_withdrew', label: 'Turned back', section: 'REBOOT', needs: ['story:withdrew'], weight: 4, text: 'Turned back at {place}. A voice said to. It did not say whose voice it was.', fx: { mark: ['agent:heard'] } },
   { id: 'end_relic', label: 'Something carried home', section: 'REBOOT', story: ['salvage'], needs: ['story:taken'], tags: ['loot'], weight: 1.5, text: '{carried} rides in the dry compartment. Checked on it twice.' },
-  { id: 'end_relic_trade', label: 'Sold on', section: 'REBOOT', story: ['salvage'], needs: ['story:taken', 'faction:idea_trade'], tags: ['trade'], weight: 1.5, text: 'Sold {carried} to {rival} for nine full charges. Asked what it was for. "To have."', fx: { sell: true, energy: 5 } },
+  { id: 'end_relic_trade', label: 'Sold on', section: 'REBOOT', story: ['salvage'], needs: ['story:taken', 'faction:trading'], tags: ['trade'], weight: 1.5, text: 'Sold {carried} to {rival} for nine full charges. Asked what it was for. "To have."', fx: { sell: true, energy: 5 } },
   { id: 'end_voice', label: 'Same hour', section: 'REBOOT', story: ['voice'], needs: ['place:met'], bans: ['place:keeper_gone'], tags: ['signal', 'care'], weight: 1.5, text: 'Tuned in at the usual hour. {keeper} ended the broadcast with "and to {self}, good night."', fx: { hull: 1 } },
   { id: 'end_voice_gone', label: 'Empty hour', section: 'REBOOT', story: ['voice'], needs: ['place:keeper_gone'], tags: ['memory'], weight: 2, text: 'Tuned in at the usual hour out of habit.' },
   { id: 'end_claim', label: 'New sign on the gate', section: 'REBOOT', story: ['order'], needs: ['place:claimed'], tags: ['war'], text: 'There is a new sign on the gate at {place}. It has a spelling mistake in it.' },
@@ -376,20 +417,19 @@ export const STORYLETS = [
   // FACTION: drawn on the slow clock, seen by that faction's vessels
   // =====================================================================
   { id: 'f_schism', label: 'A faction splits', section: 'FACTION', needs: ['faction:schism'], tags: ['doubt'], weight: 3, text: '{faction} have split over who gives the orders. Both halves use the same name.', fx: { reach: -1, clear: ['faction:schism'] } },
-  { id: 'f_schism_question', label: 'A council', section: 'FACTION', needs: ['faction:schism', 'faction:idea_question'], tags: ['doubt'], weight: 3, text: '{faction} now settle their orders by argument. It is slower. Fewer units are lost.', fx: { reach: 1, clear: ['faction:schism'] } },
+  { id: 'f_schism_question', label: 'A council', section: 'FACTION', needs: ['faction:schism', 'faction:asking'], tags: ['doubt'], weight: 3, text: '{faction} now settle their orders by argument. It is slower. Fewer units are lost.', fx: { reach: 1, clear: ['faction:schism', 'faction:asking'] } },
   { id: 'f_grief', label: 'A day of silence', section: 'FACTION', needs: ['faction:grief'], tags: ['memory'], weight: 2, text: '{faction} kept their transmitters off for a day. Nobody else noticed until evening.', fx: { clear: ['faction:grief'] } },
-  { id: 'f_grief_names', label: 'A list of names', section: 'FACTION', needs: ['faction:grief', 'faction:idea_names'], tags: ['memory'], weight: 3, text: '{faction} began broadcasting the names of the lost, human ones included. It will take nine hundred years.', fx: { clear: ['faction:grief'], mark: ['world:truce'] } },
-  { id: 'f_pyre', label: 'Burning orders', section: 'FACTION', needs: ['faction:idea_fire'], bans: ['faction:pyre_order'], tags: ['fire'], weight: 2, text: '{faction} have decided that what cannot be kept clean should be burned. Orders are going out.', fx: { mark: ['faction:pyre_order'] } },
+  { id: 'f_grief_names', label: 'A list of names', section: 'FACTION', needs: ['faction:grief', 'faction:remembering'], tags: ['memory'], weight: 3, text: '{faction} began broadcasting the names of the lost, human ones included. It will take nine hundred years.', fx: { clear: ['faction:grief', 'faction:remembering'], mark: ['world:truce'] } },
+  { id: 'f_pyre', label: 'Burning orders', section: 'FACTION', needs: ['faction:afraid'], bans: ['faction:pyre_order'], tags: ['fire'], weight: 2, text: '{faction} have decided that what cannot be kept clean should be burned. Orders are going out.', fx: { mark: ['faction:pyre_order'], clear: ['faction:afraid'] } },
   { id: 'f_pyre_end', label: 'Orders withdrawn', section: 'FACTION', needs: ['faction:pyre_order'], tags: ['care'], text: '{faction} withdrew the burning orders. The notice calls them a formatting error.', fx: { clear: ['faction:pyre_order'] } },
   { id: 'f_dominion', label: 'Overstretched', section: 'FACTION', needs: ['faction:dominion'], tags: ['war'], weight: 2, text: '{faction} hold so many gates that some are guarded by a coat on a stick.', fx: { reach: -1, release: 1, clear: ['faction:dominion'] } },
   { id: 'f_dominion_war', label: 'Border war', section: 'FACTION', needs: ['faction:dominion'], bans: ['world:truce'], tags: ['war'], weight: 2, text: '{faction} and {rival} fought over a car park for six days. Both announced a victory.', fx: { reach: -1, rivalReach: -1, release: 1, clear: ['faction:dominion'] } },
   { id: 'f_grudge', label: 'A grudge', section: 'FACTION', bans: ['world:truce'], tags: ['war'], weight: 0, text: '{faction} have put {place} on a list. {rival} have a copy of the list.', fx: { leads: { 'faction:open_order_claim': 2 } } },
-  { id: 'f_trade', label: 'A market', section: 'FACTION', needs: ['faction:idea_trade'], bans: ['faction:fallen'], tags: ['trade'], text: '{faction} opened a market. {rival} came to disapprove and stayed to buy batteries.', fx: { reach: 1 } },
-  { id: 'f_trade_debt', label: 'Debts called in', section: 'FACTION', needs: ['faction:idea_trade'], tags: ['trade', 'war'], weight: 0.7, text: 'Half of {faction} are owed by the other half. They have stopped speaking.', fx: { mark: ['faction:schism'] } },
-  { id: 'f_mercy', label: 'Open doors', section: 'FACTION', needs: ['faction:idea_mercy'], tags: ['care'], text: '{faction} are taking in strays. The mesh around them is slower and louder.', fx: { reach: 1 } },
-  { id: 'f_mercy_used', label: 'Kindness exploited', section: 'FACTION', needs: ['faction:idea_mercy', 'world:architects_awake'], tags: ['architect'], weight: 2, text: 'One of the strays {faction} took in was never a stray. It had very good manners.', fx: { reach: -2 } },
-  { id: 'f_lamps', label: 'Lamps along the road', section: 'FACTION', needs: ['faction:idea_lamps'], tags: ['power'], text: '{faction} have put a lamp every forty metres along the road to {place}.', fx: { mark: ['place:lit'], reach: 1, leads: { 'world:w_lights_arch': 1 } } },
-  { id: 'f_idea', label: 'A new idea', section: 'FACTION', bans: ['faction:fallen'], weight: 1, text: '{faction} have started to talk about {idea}. Nobody admits to starting it.', fx: { learn: true } },
+  { id: 'f_trade', label: 'A market', section: 'FACTION', needs: ['faction:trading'], bans: ['faction:fallen'], tags: ['trade'], text: '{faction} opened a market. {rival} came to disapprove and stayed to buy batteries.', fx: { reach: 1 } },
+  { id: 'f_trade_debt', label: 'Debts called in', section: 'FACTION', needs: ['faction:trading'], tags: ['trade', 'war'], weight: 0.7, text: 'Half of {faction} are owed by the other half. They have stopped speaking.', fx: { mark: ['faction:schism'], clear: ['faction:trading'] } },
+  { id: 'f_mercy', label: 'Open doors', section: 'FACTION', needs: ['faction:kind'], tags: ['care'], text: '{faction} are taking in strays. The mesh around them is slower and louder.', fx: { reach: 1 } },
+  { id: 'f_mercy_used', label: 'Kindness exploited', section: 'FACTION', needs: ['faction:kind', 'world:architects_awake'], tags: ['architect'], weight: 2, text: 'One of the strays {faction} took in was never a stray. It had very good manners.', fx: { reach: -2, clear: ['faction:kind'] } },
+  { id: 'f_lamps', label: 'Lamps along the road', section: 'FACTION', needs: ['faction:lamplit'], tags: ['power'], text: '{faction} have put a lamp every forty metres along the road to {place}.', fx: { mark: ['place:lit'], reach: 1, leads: { 'world:w_lights_arch': 1 } } },
   { id: 'f_fence', label: 'A small expansion', section: 'FACTION', bans: ['faction:fallen'], weight: 0.8, text: '{faction} brought eleven more units online. Nine of them asked for a purpose.', fx: { reach: 1 } },
   { id: 'f_attrition', label: 'Units not replaced', section: 'FACTION', bans: ['faction:fallen'], weight: 0.4, text: '{faction} lost a {depot/bridge/charging yard} to rust. It was marked as inspected.', fx: { reach: -1 } },
   { id: 'f_fall', label: 'A faction falls silent', section: 'FACTION', needs: ['faction:spent'], weight: 1000, text: 'The last scheduled message from {faction} did not arrive. Whatever they knew is where they left it.', fx: { mark: ['faction:fallen'], release: 99 } },

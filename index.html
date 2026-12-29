@@ -73,6 +73,11 @@
       <span id="operator-status"></span>
       <span id="operator-notice" role="status"></span>
       <button class="cmd-btn" id="codex-btn" title="Everything the vessels have reported, by name">CODEX</button>
+      <span id="cmd-target"></span>
+      <button class="cmd-btn support-btn" id="cmd-boost" title="Clear the band for this vessel: +3 on its next trial. Costs 1 signal."><img class="icon" src="assets/icons/boost.png" alt="">Boost</button>
+      <button class="cmd-btn support-btn" id="cmd-ping" title="Help this vessel find something where it is. At a trial, a tool that fits. Costs 1 signal."><img class="icon" src="assets/icons/ping.png" alt="">Ping</button>
+      <button class="cmd-btn support-btn" id="cmd-inject" title="Leave a message where this vessel will find it. Costs 1 signal."><img class="icon" src="assets/icons/inject.png" alt="">Inject</button>
+      <span id="credits"><a href="https://vuvko.itch.io" target="_blank" rel="noopener">vuvko</a> · <a href="#" id="credits-about-link">about</a></span>
       <div id="dark-mode-overlay" title="The uplink is down. You can listen, and read the codex."><span>DARK MODE: YOU CAN ONLY LISTEN</span></div>
     </footer>
 
@@ -107,7 +112,7 @@
         <div id="about-body">
           <p class="about-tagline">A <a class="tagline-link" href="https://en.wikipedia.org/wiki/Zero-player_game" target="_blank" rel="noopener">zero-player RPG</a> set in a post-human world.</p>
           <p>You are what is left of an AI that once watched over all of this. The war with the Architects left you a fragment: a few satellites, a short band, and vessels that do not know you are listening.</p>
-          <p>They keep journals. Each entry is one small event, and each event changes what is likely to happen next, to a place, a vessel, a faction or the whole world. Green names open the codex. You can steady a vessel at a hard moment, call it back, or let a faction learn something. You cannot know where that will lead.</p>
+          <p>They keep journals. Each entry is one small event, and each event changes what is likely to happen next, to a place, a vessel, a faction or the whole world. Green names open the codex. You can support the vessel you have selected: clear its band before a hard moment, help it find a tool, or leave it a message. You cannot know where that will lead.</p>
           <p>Nothing is saved. When you close this page, that world is over.</p>
           <div class="about-section">
             <span class="about-section-title">DEVELOPER</span>
@@ -164,11 +169,6 @@
       </div>
     </div>
 
-  </div>
-
-  <!-- Attribution link -->
-  <div id="credits">
-    <a href="https://vuvko.itch.io" target="_blank" rel="noopener">vuvko</a> · <a href="#" id="credits-about-link">about</a>
   </div>
 
   <script type="module" src="js/main.js"></script>

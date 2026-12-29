@@ -5,7 +5,7 @@ import { CULTURES, CULTURE_DESCRIPTIONS } from './data.js';
 import { MARKS } from './storylets.js';
 import { getState, labelOf } from './game.js';
 import { entity, placeById, agentById } from './world.js';
-import { entryHTML, stamp, setTeach } from './ui.js';
+import { entryHTML, stamp } from './ui.js';
 
 let page = 'world';
 
@@ -71,7 +71,6 @@ function render() {
     + group('RELICS', things.filter(t => t.kind === 'relic'));
   const e = entity(page);
   $('codex-page').innerHTML = page === 'signs' ? signsPage(w) : e ? entityPage(w, e) : '';
-  if (e?.kind === 'faction') setTeach($('codex-page').querySelector('.codex-teach'), e.key);
 }
 
 // === PAGES ===
@@ -123,7 +122,6 @@ function entityPage(w, e) {
   const list = w.entries.filter(own).slice(-60).reverse();
   const speaker = x => x.agent && x.agent !== e.id ? `<div class="entry-by">${linkTo(agentById(x.agent))}</div>` : '';
   return `<h2>${esc(cap(e.name))}</h2><p class="codex-about">${about(w, e)}</p>
-    ${e.kind === 'faction' ? '<p class="codex-teach"></p>' : ''}
     ${e.kind === 'agent' && !e.watched && !e.lost ? `<button class="cmd-btn codex-listen" data-listen="${e.id}">LISTEN</button>` : ''}
     ${marksList(w, e)}
     ${bondsList(w, e)}

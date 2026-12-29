@@ -45,7 +45,7 @@ See `tools/README.md` for full pipeline docs, scoring criteria, and judge calibr
 
 | File | Role |
 |------|------|
-| `js/storylets.js` | Content only: storylets, marks, rises, archetypes, ideas |
+| `js/storylets.js` | Content only: storylets, marks, rises, archetypes, message words |
 | `js/director.js` | Finds eligible storylets, weighs and draws one, applies its effects, resolves trials |
 | `js/world.js` | Layered state (world, places, factions, vessels), marks, the journal |
 | `js/game.js` | Missions, vessel and world ticks, operator actions |
@@ -76,6 +76,8 @@ Read `design/storylets.md` before changing the generator or adding content. In s
 - Each entry is one storylet, drawn by section, archetype, place tag, and marks visible on the vessel, its place, its faction and the world
 - Effects leave marks. Marks change the odds of later draws, and some rise to an upper layer (`RISES`)
 - `CALL` (another vessel needs help) and `CAST` (a mind leaving its body) interrupt a mission
+- The operator supports one selected vessel with Boost, Ping and Inject (sections `BOOST`, `PING`, `INJECT`; message words in `WORDS`)
+- Factions change only through marks that rise from what their vessels do. Do not add faction "learning"
 - Nothing resets at the end of a mission. A reload starts a new world; never store world state
 - `[[id|Name]]` in entry text becomes a codex link
 

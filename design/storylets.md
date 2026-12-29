@@ -12,7 +12,7 @@ A journal is a series of draws. Each draw looks at what the vessel can see, pick
 |---|---|---|
 | World | uplink health, world marks | everyone |
 | Place | keeper, relic, claim, marks | every vessel there |
-| Faction | reach (0 to 6), ideas, marks | its own vessels only |
+| Faction | reach (0 to 6), marks | its own vessels only |
 | Vessel | hull, energy, skills, relic, marks, bonds | itself |
 | Story | the current mission, its archetype and marks | that mission only |
 
@@ -31,9 +31,23 @@ If a needed mark came from an earlier entry, the new entry links back to it. The
 
 ## Trials
 
-A storylet with `check` stops at the hard moment. The entry shows how the same moment has gone before, and the operator can steady it (+3) or call the vessel back. On its next tick the vessel rolls 2d6 + skill: 10 or more is `full`, 7 to 9 is `cost`, less is `miss`. `FAULT` happens only after a BREACH that was not `full`.
+A storylet with `check` stops at the hard moment. The entry shows how the same moment has gone before, and the operator has time to support the vessel. On its next tick it rolls 2d6 + skill, +3 if boosted, +2 with a fitting tool: 10 or more is `full`, 7 to 9 is `cost`, less is `miss`. `FAULT` happens only after a BREACH that was not `full`.
 
 The trial text should be recognisable each time. That is how a reader learns what to expect.
+
+## How a faction changes
+
+Nobody teaches a faction anything. It becomes what its vessels do. A deed is a mark on the vessel (`helped`, `buried`, `found`, `kindled`, `noticed`, `doubt`), and enough of them raise a mark on the faction (`kind`, `remembering`, `trading`, `lamplit`, `afraid`, `asking`). That mark opens faction storylets, and most of those use it up. Three frightened vessels can end in burning orders.
+
+## Operator support
+
+The operator nudges one selected vessel, and only through it the rest of the world. Each action costs 1 signal and may be lost on a weak uplink.
+
+- **Boost** clears the band: +3 on the vessel's next trial, now or later.
+- **Ping** draws a `PING` storylet: a tool, a battery, a door nobody had logged, sometimes something worse. At a trial it finds a tool that fits, when there is one. `fx.tool` gives +2 on one trial of that skill.
+- **Inject** leaves a message the vessel finds in its world. It acts on the first word it knows from `WORDS`: turn back, forgive, help them, rest, fix the relay, search, and so on. Any other text is still found, and the vessel remembers having heard a voice.
+
+The entry that results from support links back to it.
 
 ## Other vessels
 
@@ -42,7 +56,7 @@ Six vessels live in the world whether or not the operator listens. SCAN tunes in
 Each draw has one other vessel in mind: someone hurt, near, or with a history. Storylets test it with `other:hurt`, `other:near`, `other:far`, `other:trust`, `other:grudge` and `other:resented`. Places are joined by roads. `far` means neither in the same place nor one road away. With the uplink dark, only vessels in the same place can be heard.
 
 - **Bonds.** `fx.bond` changes how the other feels about this vessel, `fx.feel` the reverse. A friend who lets a vessel down becomes a grudge at once. Every bond keeps the entry that caused it.
-- **CALL.** A vessel at 3 hull or less can be heard calling. Another can go, refuse, or be too far away. Going is a trial, so the operator can steady it or stop it. `echo` is what the other vessel writes about it.
+- **CALL.** A vessel at 3 hull or less can be heard calling. Another can go, refuse, or be too far away. Going is a trial, so the operator can support the rescuer, or tell it to turn back. `echo` is what the other vessel writes about it.
 - **CAST.** At 0 hull, a mind can leave its body if the uplink is up. It keeps its bonds, so grudges cross with it. Each body it has left makes the next crossing harder, and a failure is final.
 - **Disasters.** `in_sealed` can let something loose on the whole world. The world entry names the culprit, and other vessels may resent it.
 
@@ -60,7 +74,6 @@ Bonds, body transfer, two kinds of distance, the living field of vessels and the
 
 - Its keywords are our marks, used by `needs` and `bans`.
 - Its per-event chances are our `leads`: one storylet makes another, named one likelier. A storylet with `weight: 0` cannot happen until something leads to it.
-- Its inline "teach" links are our faction ideas.
 - Theme tags, layers, story sections and trials are ours.
 
 Epitaph's repository has no licence, so no code or text was copied.

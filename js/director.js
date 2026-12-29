@@ -2,7 +2,7 @@
 // Finds the storylets whose conditions hold, weighs them by everything the
 // vessel can see, draws one, and writes its consequences back into the layers.
 
-import { STORYLETS, ARCHETYPES, IDEAS, MARKS } from './storylets.js';
+import { STORYLETS, ARCHETYPES, MARKS } from './storylets.js';
 import {
   getWorld, placeById, agentById, living, viewOf, findMark, oddsFor, leadsTo, addMark, clearMark,
   addPlace, addKeeper, addRelic, changeReach, claim, release, record, today, changeBond, newBody, forget,
@@ -30,7 +30,7 @@ function slots(view) {
     relic: link(w.things[story?.relic || place?.relic]),
     carried: link(w.things[agent?.relic]),
     beast: place?.beast, directive: agent?.directive, newplace: null,
-    idea: faction && ideasFor(faction).length ? IDEAS[pick(ideasFor(faction))].name : null,
+    msg: view.msg,
     otherplace: link(placeById(other?.place)), shell: link(agentById(place?.shellOf)), culprit: link(agentById(w.culprit)),
   };
 }
@@ -96,8 +96,9 @@ export function startStory(agent) {
       const filled = slots(view);
       if (!slotNames(a.title).every(k => filled[k])) continue;
       const again = agent.lastStory === id ? 0.35 : 1;
-      const uplink = a.satWeight ? 0.4 + (5 - w.sat) * 0.35 : 1;
-      options.push({ id, place, weight: a.weight * again * uplink * oddsFor(view, a.tags) / (a.place ? a.place.length : 3) });
+      const asked = agent.whisper?.stories.includes(id) ? 60 : 1;
+      const uplink = a.satWeight && asked === 1 ? 0.4 + (5 - w.sat) * 0.35 : 1;
+      options.push({ id, place, weight: a.weight * again * asked * uplink * oddsFor(view, a.tags) / (a.place ? a.place.length : 3) });
     }
   }
   const { id, place } = pickWeighted(options, o => o.weight);
@@ -107,7 +108,10 @@ export function startStory(agent) {
     lost: place.marks.wreck ? place.lostAgent : null,
     rival: rivals.length ? pick(rivals) : null,
     sections: [...START], index: 0,
+    because: agent.whisper?.stories.includes(id) ? agent.whisper.entry : null,
   };
+  // A message that could not be followed yet is kept in mind for a few missions.
+  if (agent.whisper && (story.because || --agent.whisper.missions <= 0)) agent.whisper = null;
   agent.place = place.id;
   agent.lastStory = id;
   const view = viewOf({ agent, place, faction, story });
@@ -180,7 +184,7 @@ function apply(fx, view, filled, source, echoed = false) {
       story.marks.taken = { n: 1 };
     }
     if (fx.sell && agent.relic) { Object.assign(w.things[agent.relic], { holder: rival?.id || null, place: null }); agent.relic = null; }
-    if (fx.spread && view.other) spreadIdea(faction, w.factions[view.other.culture], source);
+    if (fx.tool) agent.tools[fx.tool] = { name: view.found.charAt(0).toLowerCase() + view.found.slice(1), entry: source };
     if (view.other) {
       if (fx.help && !view.other.lost) view.other.integrity = clamp(view.other.integrity + fx.help, 10);
       if (fx.bond) changeBond(view.other, agent, fx.bond, echoed ? source + 1 : source);
@@ -195,7 +199,6 @@ function apply(fx, view, filled, source, echoed = false) {
     const at = view[scope];
     if (at) at.leads[id] = Math.min(6, (at.leads[id] || 0) + by);
   }
-  if (fx.learn) learnIdea(faction, Object.keys(IDEAS).find(k => IDEAS[k].name === filled.idea), source);
   if (fx.sat) w.sat = clamp(w.sat + fx.sat, 5);
   if (fx.reach) changeReach(faction, fx.reach);
   if (fx.rivalReach) changeReach(rival, fx.rivalReach);
@@ -251,16 +254,23 @@ export function play(s, view) {
   }
   for (const l of ['world', 'place', 'faction', 'agent']) if (view[l]?.leads) delete view[l].leads[s.id];
   const cause = causeOf(s, view); // before its own effects clear the mark
+  view.found = s.label;
   const risen = s.fx ? apply(s.fx, view, filled, source, !!s.echo) : [];
-  const e = log(s, s, view, filled, { because: cause?.id || null });
+  const e = log(s, s, view, filled, { because: (s.section === 'SIGNAL' && view.story.because) || cause?.id || null });
   return [e, ...echo(s.echo, view, e.id), ...logRisen(risen, e.id)];
 }
 
 // 2d6 + skill. 10 or more holds, 7 to 9 costs something, less than 7 misses.
-export function resolveTrial(s, view, trialEntry, bonus = 0) {
+const BOOST = 3;
+const TOOL = 2;
+
+export function resolveTrial(s, view, trialEntry, { bonus = 0, boosted = false } = {}) {
   const w = getWorld();
   const { agent } = view;
-  const roll = randInt(1, 6) + randInt(1, 6) + agent.skills[s.check] + bonus
+  const tool = agent.tools[s.check];
+  delete agent.tools[s.check];
+  const used = [boosted && 'a clear band', tool?.name].filter(Boolean).join(' and ');
+  const roll = randInt(1, 6) + randInt(1, 6) + agent.skills[s.check] + bonus + (boosted ? BOOST : 0) + (tool ? TOOL : 0)
     - (agent.marks.limp ? 1 : 0) - (agent.energy <= 2 ? 1 : 0);
   const tier = roll >= 10 ? 'full' : roll >= 7 ? 'cost' : 'miss';
   const tally = w.trials[s.id] ||= { full: 0, cost: 0, miss: 0 };
@@ -269,29 +279,9 @@ export function resolveTrial(s, view, trialEntry, bonus = 0) {
   const filled = slots(view);
   const source = nextEntryId();
   const risen = apply(s[tier].fx || {}, view, filled, source, !!s[tier].echo);
-  const e = log(s, s[tier], view, filled, { tier, because: null });
+  const e = log(s, s[tier], view, filled, { tier, because: tool?.entry || null });
+  if (used) e.used = used;
   return { tier, entries: [e, ...echo(s[tier].echo, view, e.id), ...logRisen(risen, e.id)] };
-}
-
-// === IDEAS ===
-
-const MAX_IDEAS = 3;
-
-export function ideasFor(faction) {
-  if (faction.marks.fallen) return [];
-  return Object.keys(IDEAS).filter(k => !faction.marks[`idea_${k}`]);
-}
-
-export function learnIdea(faction, idea, source) {
-  const held = Object.entries(faction.marks).filter(([m]) => m.startsWith('idea_')).sort((a, b) => a[1].day - b[1].day);
-  if (held.length >= MAX_IDEAS) clearMark(faction, held[0][0]);
-  addMark(faction, `idea_${idea}`, source);
-}
-
-function spreadIdea(from, to, source) {
-  if (!from || !to || from === to || to.marks.fallen) return;
-  const known = Object.keys(from.marks).filter(m => m.startsWith('idea_') && !to.marks[m]);
-  if (known.length && random() < 0.6) learnIdea(to, pick(known).slice(5), source);
 }
 
 export function rivalFor(key) {

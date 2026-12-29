@@ -6,7 +6,7 @@ A [zero-player RPG](https://en.wikipedia.org/wiki/Zero-player_game) set in a pos
 
 ## What Is This
 
-You are the operator: what is left of an AI that once oversaw everything, crippled in the war. You read the journals of vessels that do not know you are listening. You can steady one at a hard moment, call it back, or let a faction learn something, but you can't control where that leads.
+You are the operator: what is left of an AI that once oversaw everything, crippled in the war. You read the journals of vessels that do not know you are listening. You can support the one you have selected: boost its signal, help it find a tool, or leave it a message. You can't control where that leads.
 
 Every entry changes what is likely to happen next, to a place, a vessel, a faction or the whole world. The codex keeps what has been reported. Nothing is saved: a reload is a new world.
 

@@ -125,9 +125,9 @@ export function addMark(target, mark, source) {
   for (let rule = RISES[mark]; rule; rule = rule.and) {
     const upper = rule.to === 'world' ? world : world.factions[target.culture || target.claimedBy];
     if (!upper || upper.marks[rule.mark]) continue;
-    upper.tally[mark] = (upper.tally[mark] || 0) + 1;
-    if (upper.tally[mark] < rule.count) continue;
-    upper.tally[mark] = 0;
+    upper.tally[rule.mark] = (upper.tally[rule.mark] || 0) + 1;
+    if (upper.tally[rule.mark] < rule.count) continue;
+    upper.tally[rule.mark] = 0;
     addMark(upper, rule.mark, source);
     risen.push({ layer: upper, mark: rule.mark });
   }
@@ -149,7 +149,6 @@ export function viewOf({ agent = null, place = null, faction = null, story = nul
     other: agent && other ? relation(agent, other) : {},
     faction: {
       spent: faction && faction.reach <= 0 && !faction.marks.fallen,
-      idea: faction && Object.keys(faction.marks).some(m => m.startsWith('idea_')),
     },
   };
   return { ...layers, derived };

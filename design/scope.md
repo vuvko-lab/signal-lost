@@ -44,7 +44,7 @@
 - [x] Storylet generator with story sections and archetypes
 - [x] Layered state: world, places, factions, vessels
 - [x] World codex with cause links and Signs
-- [x] Operator nudges: steady, call back, teach
+- [x] Operator support for the selected vessel: Boost, Ping, Inject
 - [x] Bonds between vessels, distress calls, minds that change bodies, story sifter
 - [x] No saved worlds; seeded worlds (`?seed=`)
 

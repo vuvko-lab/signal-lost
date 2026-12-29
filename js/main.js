@@ -2,12 +2,12 @@
 
 import {
   createWorld, getVessels, tick, worldTick, scan, decaySat, setCallbacks,
-  steady, callBack, teach, listen,
+  boost, ping, inject, wordsFor, listen, getVessel,
 } from './game.js';
 import {
   renderBootScreen, hideBootScreen, showGameUI, continueBootAfterLoad, updateBootLoadProgress, finishBootLoading,
   createVesselColumn, removeVesselColumn, tidyMemorials, addVesselTab, removeVesselTab, switchToVesselTab, showFirstVessel,
-  appendLogEntry, updateVessel, updateOperator, showGlobalEvent, setupTooltips, setupMobileResize, gameAlert, notice,
+  appendLogEntry, updateVessel, updateOperator, showGlobalEvent, setupTooltips, setupMobileResize, gameAlert, notice, selectedVessel, askMessage,
 } from './ui.js';
 import { setupCodex, refreshCodex, closeCodex } from './codex.js';
 import { initAudio, preloadAudio } from './audio.js';
@@ -60,7 +60,7 @@ setCallbacks({
     removeVesselColumn(id);
     tidyMemorials(id);
     removeVesselTab(id);
-    showFirstVessel();
+    if (selectedVessel() === id) showFirstVessel();
   },
 });
 
@@ -76,13 +76,15 @@ function pickUp(found) {
 
 function setupOperator() {
   document.addEventListener('click', e => {
-    const teachLink = e.target.closest('.teach-link');
-    if (teachLink) { e.preventDefault(); return notice(teach(teachLink.dataset.faction, teachLink.dataset.idea)); }
     const listenTo = e.target.closest('[data-listen]')?.dataset.listen;
     if (listenTo) { closeCodex(); return pickUp(listen(listenTo)); }
-    const trial = e.target.closest('.trial');
-    if (trial && e.target.closest('.trial-steady')) notice(steady(trial.dataset.agent));
-    if (trial && e.target.closest('.trial-back')) notice(callBack(trial.dataset.agent));
+  });
+  document.getElementById('cmd-boost').addEventListener('click', () => notice(boost(selectedVessel())));
+  document.getElementById('cmd-ping').addEventListener('click', () => notice(ping(selectedVessel())));
+  document.getElementById('cmd-inject').addEventListener('click', async () => {
+    const id = selectedVessel(); // the one it was meant for, whatever is selected by the time it is sent
+    const message = await askMessage(getVessel(id).name, wordsFor(id));
+    if (message) notice(inject(id, message));
   });
   document.getElementById('add-vessel-btn').addEventListener('click', async () => {
     if (!pickUp(scan())) await gameAlert('Nothing else is transmitting.');
