@@ -7,10 +7,10 @@ Use an LLM to evaluate the quality of generated game text. The game generates lo
 ## Step 1: Generate Sample Logs
 
 ```bash
-node tests/generate-sample-logs.mjs --entries 40 --output tests/sample-logs.txt
+node tests/generate-sample-logs.mjs --seed 1 --minutes 30 --output tests/sample-logs.txt
 ```
 
-This simulates ~30 minutes of game time per faction and captures up to 40 log entries each.
+This plays 30 minutes of one world and writes its whole journal, with causes.
 
 ## Step 2: Submit to LLM for Review
 

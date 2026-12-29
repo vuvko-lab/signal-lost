@@ -1,5 +1,7 @@
 # Gameplay & User Journey
 
+> Describes the jam version (v1). The current generator is in [storylets.md](storylets.md).
+
 ## First Contact (Boot Sequence)
 
 The player sees a terminal-style boot screen:

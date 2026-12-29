@@ -37,7 +37,16 @@
 - [x] All 5 cultures always available (no per-world faction restriction)
 - [x] Relay missions with SAT connectivity loop
 - [x] Injected operator messages transformed into world manifestations
-- [x] localStorage persistence
+- [x] localStorage persistence (removed in version 2)
+
+## Version 2
+
+- [x] Storylet generator with story sections and archetypes
+- [x] Layered state: world, places, factions, vessels
+- [x] World codex with cause links and Signs
+- [x] Operator support for the selected vessel: Boost, Ping, Inject
+- [x] Bonds between vessels, distress calls, minds that change bodies, story sifter
+- [x] No saved worlds; seeded worlds (`?seed=`)
 
 ## Won't Have
 

@@ -17,6 +17,7 @@ const known = new Set([
 
 const lines = src.split('\n');
 const broken = [];
+const holes = lines.flatMap((line, i) => (/,\s*,\s*$/.test(line) ? [i + 1] : []));
 for (let i = 0; i < lines.length; i++) {
   const line = lines[i];
   // Only check template string lines
@@ -27,6 +28,11 @@ for (let i = 0; i < lines.length; i++) {
       broken.push({ line: i + 1, var: v, text: line.trim().slice(0, 100) });
     }
   }
+}
+
+if (holes.length) {
+  console.log(`Empty array slots (double commas) at lines: ${holes.join(', ')}`);
+  process.exitCode = 1;
 }
 
 if (broken.length === 0) {

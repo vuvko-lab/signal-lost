@@ -1,5 +1,7 @@
 # Global Phenomena (Cross-Vessel Events)
 
+> Describes the jam version (v1). The current generator is in [storylets.md](storylets.md).
+
 On a separate timer (every 2-5 minutes), a **global event** fires that affects ALL active Vessels simultaneously. These appear as a full-width banner across the top of the screen and inject a reaction entry into every Vessel's feed — but each Vessel reacts differently based on their culture, location, and state.
 
 This is the key payoff of multi-vessel viewing: the same event, interpreted through different machine minds.
