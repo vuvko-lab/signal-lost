@@ -1,224 +1,86 @@
 // === MAIN ENTRY POINT ===
 
 import {
-  createWorld, createVessel, load, tick, checkGlobalEvent,
-  getState, getVessel, setCallbacks, boostVessel, pingVessel, injectCommand,
-  checkSatDecay, getSatHealth, checkWorldThreats,
+  createWorld, createVessel, getVessels, getState, tick, worldTick, scan, decaySat, setCallbacks,
+  steady, callBack, teach,
 } from './game.js';
-
 import {
-  renderBootScreen, hideBootScreen, showGameUI,
-  createVesselColumn, appendLogEntry, updateStats, updatePhase,
-  updateSatelliteHealth, showGlobalEvent, setupVesselSelection,
-  getSelectedVesselId, setupTooltips, updateObjective,
-  addVesselTab, switchToVesselTab, setupMobileResize,
-  updateDarkMode, removeVesselColumn, removeVesselTab,
-  gameAlert, gameConfirm, gamePrompt,
-  updateBootLoadProgress, finishBootLoading, continueBootAfterLoad,
+  renderBootScreen, hideBootScreen, showGameUI, continueBootAfterLoad, updateBootLoadProgress, finishBootLoading,
+  createVesselColumn, removeVesselColumn, addVesselTab, removeVesselTab, switchToVesselTab, showFirstVessel,
+  appendLogEntry, updateVessel, updateOperator, showGlobalEvent, setupTooltips, setupMobileResize, gameAlert, notice,
 } from './ui.js';
-
+import { setupCodex, refreshCodex } from './codex.js';
 import { initAudio, preloadAudio } from './audio.js';
-
-import {
-  DESIGNATIONS, CHASSIS_SIZES, CHASSIS_LOCOMOTION, CHASSIS_TYPES,
-  CULTURES, CULTURE_KEYS, FACTION_DESIRES, DIRECTIVES, GLITCHES,
-  ZONE_TYPES, ZONE_NAMES, LOOT, NPCS, WEATHER, OBSTACLES,
-  PHASE_TEMPLATES, PHENOMENA, CULTURE_DESCRIPTIONS,
-  PHASE_DESCRIPTIONS, STAT_DESCRIPTIONS, SKILL_LOOT, PHASE_OBJECTIVES,
-  RELAY_TEMPLATES, RELAY_OBJECTIVES, RELAY_LOOT, INTERACTION_TEMPLATES,
-  WORLD_THREATS, ARC_STRUCTURES, ARC_MODIFIERS, ENCOUNTER_THEMES, DIRECTIONS,
-  INJECT_MANIFESTATIONS, INJECT_RELAY_MANIFESTATIONS,
-} from './data.js';
 
 // === GAME LOOP ===
 
-let tickInterval = null;
-let globalEventInterval = null;
-let satDecayInterval = null;
-
 function startGameLoop() {
-  // Vessel ticks — check every second, fire when due
-  tickInterval = setInterval(() => {
-    const state = getState();
-    if (!state) return;
-
+  setInterval(() => {
     const now = Date.now();
-    for (const vessel of [...state.vessels]) {
-      if (now >= vessel.nextTick) {
-        tick(vessel);
-      }
-    }
+    for (const vessel of getVessels()) if (now >= vessel.nextTick) tick(vessel);
+    worldTick();
   }, 1000);
-
-  // Global event check — every 5 seconds
-  globalEventInterval = setInterval(() => {
-    checkGlobalEvent();
-    checkWorldThreats();
-  }, 5000);
-
-  // SAT natural decay — every 90-120 seconds
   scheduleSatDecay();
 }
 
 function scheduleSatDecay() {
-  const baseDelay = (180 + Math.random() * 120) * 1000; // 180-300s (3-5 min)
-  const delay = baseDelay / getSpeedMultiplier();
-  satDecayInterval = setTimeout(() => {
-    checkSatDecay();
-    updateSatelliteHealth();
-    updateDarkMode();
-    scheduleSatDecay(); // schedule next (re-reads current speed)
-  }, delay);
+  const delay = (360 + Math.random() * 180) * 1000 / getSpeedMultiplier();
+  setTimeout(() => { decaySat(); scheduleSatDecay(); }, delay);
 }
 
-// === CALLBACKS ===
+// === EVENTS FROM THE GAME ===
+
+// A vessel hears its own entries, its faction's, and the world's.
+function deliver(entries) {
+  for (const e of entries) {
+    if (e.agent) appendLogEntry(e.agent, e);
+    else for (const v of getVessels()) if (v.watched && (e.section === 'WORLD' || e.faction === v.culture)) appendLogEntry(v.id, e);
+    if (e.section === 'WORLD') showGlobalEvent(e.text.replace(/\[\[\w+\|([^\]]+)\]\]/g, '$1'));
+  }
+}
+
+function refresh() {
+  for (const v of getVessels()) updateVessel(v.id);
+  updateOperator();
+  refreshCodex();
+}
+
+function watch({ agent, entries }) {
+  createVesselColumn(agent); // draws everything already recorded, `entries` included
+  addVesselTab(agent);
+  return entries;
+}
 
 setCallbacks({
   speedMultiplier: () => getSpeedMultiplier(),
-  onLog: (vesselId, entry) => {
-    appendLogEntry(vesselId, entry);
-  },
-  onPhase: (vesselId) => {
-    updatePhase(vesselId);
-    updateObjective(vesselId);
-  },
-  onStats: (vesselId) => {
-    updateStats(vesselId);
-    updateSatelliteHealth();
-    updateDarkMode();
-  },
-  onEvent: (phenomenon) => {
-    showGlobalEvent(phenomenon);
-    updateSatelliteHealth();
-    updateDarkMode();
-    // Update all vessel phases/stats in UI
-    const state = getState();
-    for (const v of state.vessels) {
-      updateStats(v.id);
-      updatePhase(v.id);
-    }
-  },
-  onDestroyed: (vesselId) => {
-    removeVesselColumn(vesselId);
-    removeVesselTab(vesselId);
-    // Select another vessel if the destroyed one was selected
-    const state = getState();
-    const remaining = state.vessels;
-    if (remaining.length > 0) {
-      switchToVesselTab(remaining[0].id);
-    } else {
-      const targetEl = document.getElementById('cmd-target');
-      if (targetEl) {
-        targetEl.textContent = 'TARGET: none';
-        targetEl.classList.add('dim');
-      }
-    }
+  onEntries: deliver,
+  onChange: refresh,
+  onArrival: watch,
+  onLost: id => {
+    removeVesselColumn(id);
+    removeVesselTab(id);
+    showFirstVessel();
   },
 });
 
-// === OPERATOR COMMANDS ===
+// === OPERATOR ===
 
-const cooldowns = { boost: 0, ping: 0, inject: 0 };
-
-function setupCommands() {
-  const boostBtn = document.getElementById('cmd-boost');
-  const pingBtn = document.getElementById('cmd-ping');
-  const injectBtn = document.getElementById('cmd-inject');
-
-  function getTargetVessel() {
-    const vid = getSelectedVesselId();
-    if (!vid) {
-      // Flash the target indicator to hint the user should select a vessel
-      const targetEl = document.getElementById('cmd-target');
-      targetEl.style.color = 'var(--red)';
-      setTimeout(() => { targetEl.style.color = ''; }, 1000);
-      return null;
-    }
-    return vid;
-  }
-
-  boostBtn.addEventListener('click', () => {
-    const vid = getTargetVessel();
-    if (!vid || cooldowns.boost > Date.now()) return;
-    // SAT 0: commands disabled
-    if (getSatHealth() === 0) {
-      flashSatFailure();
-      return;
-    }
-    const result = boostVessel(vid);
-    cooldowns.boost = Date.now() + 60000;
-    startCooldownDisplay(boostBtn, 60);
-    if (result && !result.success && result.reason === 'sat') flashSatFailure();
+function setupOperator() {
+  document.addEventListener('click', e => {
+    const teachLink = e.target.closest('.teach-link');
+    if (teachLink) { e.preventDefault(); return notice(teach(teachLink.dataset.faction, teachLink.dataset.idea)); }
+    const trial = e.target.closest('.trial');
+    if (trial && e.target.closest('.trial-steady')) notice(steady(trial.dataset.agent));
+    if (trial && e.target.closest('.trial-back')) notice(callBack(trial.dataset.agent));
   });
-
-  pingBtn.addEventListener('click', () => {
-    const vid = getTargetVessel();
-    if (!vid || cooldowns.ping > Date.now()) return;
-    if (getSatHealth() === 0) {
-      flashSatFailure();
-      return;
-    }
-    const result = pingVessel(vid);
-    cooldowns.ping = Date.now() + 90000;
-    startCooldownDisplay(pingBtn, 90);
-    if (result && !result.success && result.reason === 'sat') flashSatFailure();
-  });
-
-  injectBtn.addEventListener('click', async () => {
-    const vid = getTargetVessel();
-    if (!vid || cooldowns.inject > Date.now()) return;
-    if (getSatHealth() === 0) {
-      flashSatFailure();
-      return;
-    }
-    const msg = await gamePrompt('Enter transmission message:', 'Message text...');
-    if (msg === null) return;
-    const result = injectCommand(vid, msg);
-    cooldowns.inject = Date.now() + 120000;
-    startCooldownDisplay(injectBtn, 120);
-    if (result && !result.success && result.reason === 'sat') flashSatFailure();
+  document.getElementById('add-vessel-btn').addEventListener('click', async () => {
+    const found = scan();
+    if (!found) { await gameAlert('Nothing else is transmitting.'); return; }
+    watch(found);
+    switchToVesselTab(found.agent.id);
+    refresh();
   });
 }
-
-function flashSatFailure() {
-  const satStatus = document.getElementById('sat-status');
-  const targetEl = document.getElementById('cmd-target');
-  satStatus.classList.add('sat-flash-fail');
-  if (targetEl) {
-    targetEl.textContent = 'SIGNAL LOST — command failed';
-    targetEl.style.color = 'var(--red)';
-  }
-  setTimeout(() => {
-    satStatus.classList.remove('sat-flash-fail');
-    if (targetEl) {
-      targetEl.style.color = '';
-      const vid = getSelectedVesselId();
-      const v = vid ? getVessel(vid) : null;
-      targetEl.textContent = v ? `TARGET: ${v.designation}` : 'TARGET: none';
-    }
-  }, 2000);
-}
-
-function startCooldownDisplay(btn, seconds) {
-  btn.disabled = true;
-  const originalHTML = btn.innerHTML;
-  const label = btn.textContent.trim();
-  let remaining = seconds;
-
-  const icon = btn.querySelector('.icon');
-  const iconHTML = icon ? icon.outerHTML : '';
-
-  const interval = setInterval(() => {
-    remaining--;
-    btn.innerHTML = `${iconHTML}${label} (${remaining}s)`;
-    if (remaining <= 0) {
-      clearInterval(interval);
-      btn.innerHTML = originalHTML;
-      btn.disabled = false;
-    }
-  }, 1000);
-}
-
 
 // === FONT SIZE ===
 
@@ -257,43 +119,6 @@ function applyFontScale(scale) {
   document.documentElement.style.setProperty('--font-scale', scale);
 }
 
-// === ADD VESSEL ===
-
-function setupAddVessel() {
-  document.getElementById('add-vessel-btn').addEventListener('click', async () => {
-    const state = getState();
-    // if (state.vessels.length >= 8) {
-    //   await gameAlert('Maximum 8 vessel feeds.');
-    //   return;
-    // }
-    const vessel = createVessel();
-    createVesselColumn(vessel);
-    addVesselTab(vessel);
-    switchToVesselTab(vessel.id);
-
-    // Add initial log entry with recruitment context
-    let recruitText = '';
-    if (vessel.recruitLink) {
-      const link = vessel.recruitLink;
-      if (link.type === 'faction') {
-        recruitText = ` Recruited via ${link.shared} cultural network — ${link.anchorName} flagged this ego on faction mesh.`;
-      } else if (link.type === 'location') {
-        recruitText = ` Detected near ${link.shared} — ${link.anchorName} reported secondary signal at same coordinates.`;
-      } else if (link.type === 'directive') {
-        recruitText = ` Shares directive with ${link.anchorName}: "${link.shared}" Parallel mission acknowledged.`;
-      }
-    }
-    const entry = {
-      time: new Date().toTimeString().slice(0, 8),
-      text: `New signal acquired. ${vessel.designation} — ${vessel.chassis.size} ${vessel.chassis.locomotion} ${vessel.chassis.type}. Culture: ${vessel.culture}. Directive: "${vessel.directive}" Glitch: ${vessel.glitch}.${recruitText}`,
-      phase: 'IDLE',
-      isEvent: false,
-    };
-    vessel.log.push(entry);
-    appendLogEntry(vessel.id, entry);
-  });
-}
-
 // === ABOUT SCREEN ===
 
 function setupAboutScreen() {
@@ -319,7 +144,7 @@ function setupAboutScreen() {
 // === TICK SPEED ===
 
 const SPEED_LEVELS = [0.5, 1, 1.5, 2, 3, 5, 10, 20];
-let speedIndex = 0; // default: 0.5x (slowest)
+let speedIndex = 1; // default: 1x
 
 export function getSpeedMultiplier() { return SPEED_LEVELS[speedIndex]; }
 
@@ -348,92 +173,36 @@ function setupTickSpeed() {
 
 // === INIT ===
 
+// ?seed=123 replays a world, up to the moment the operator interferes.
+const seedParam = new URLSearchParams(location.search).get('seed');
+
 async function init() {
-  const savedState = load();
+  // Worlds are never stored. This clears what the jam version left behind.
+  localStorage.removeItem('signal_lost_save');
 
-  if (savedState) {
-    // Restore from save — preload audio while restoring
-    hideBootScreen();
-    showGameUI();
+  await renderBootScreen();
+  const preloaded = await preloadAudio(updateBootLoadProgress);
+  finishBootLoading();
+  const operatorId = await continueBootAfterLoad();
+  hideBootScreen();
+  showGameUI();
+  initAudio(preloaded);
 
-    const preloaded = await preloadAudio();
-    initAudio(preloaded);
+  createWorld(operatorId, seedParam ? Number(seedParam) || 1 : undefined);
+  watch(createVessel());
+  watch(createVessel());
+  getState().agents[1].nextTick += 7000; // so the two do not speak at once
+  showFirstVessel();
 
-    // Rebuild UI from state
-    for (const vessel of savedState.vessels) {
-      createVesselColumn(vessel);
-      addVesselTab(vessel);
-    }
-    updateSatelliteHealth();
-    updateDarkMode();
-
-    // Fix tick timers and migrate old saves
-    const now = Date.now();
-    for (const vessel of savedState.vessels) {
-      vessel.nextTick = now + Math.random() * 5000;
-      // Migrate: add relay fields if missing (backward compat)
-      if (vessel.mission.relay_mission === undefined) vessel.mission.relay_mission = false;
-      if (vessel.mission.relay_pending === undefined) vessel.mission.relay_pending = false;
-    }
-
-    // Activate first vessel tab on mobile
-    if (savedState.vessels.length > 0) {
-      switchToVesselTab(savedState.vessels[0].id);
-    }
-
-    setupVesselSelection();
-    setupCommands();
-    setupAddVessel();
-    setupFontSize();
-    setupTickSpeed();
-    setupAboutScreen();
-    setupTooltips();
-    setupMobileResize();
-    startGameLoop();
-  } else {
-    // Fresh start — boot sequence with audio preloading
-    await renderBootScreen(); // type initial boot lines
-
-    // Preload audio — show progress in boot text
-    const preloaded = await preloadAudio((loaded, total, label) => {
-      updateBootLoadProgress(loaded, total, label);
-    });
-    finishBootLoading();
-
-    // Continue boot sequence (remaining lines + operator prompt)
-    const operatorId = await continueBootAfterLoad();
-    hideBootScreen();
-    showGameUI();
-    initAudio(preloaded);
-
-    // Create world and first vessel
-    const state = createWorld(operatorId);
-    const vessel = createVessel();
-    createVesselColumn(vessel);
-    addVesselTab(vessel);
-    switchToVesselTab(vessel.id);
-
-    // Initial log entry
-    const entry = {
-      time: new Date().toTimeString().slice(0, 8),
-      text: `Signal acquired. ${vessel.designation} online. ${vessel.chassis.size} ${vessel.chassis.locomotion} ${vessel.chassis.type}. Culture: ${vessel.culture}. Directive: "${vessel.directive}" Glitch detected: ${vessel.glitch}. Monitoring feed.`,
-      phase: 'IDLE',
-      isEvent: false,
-    };
-    vessel.log.push(entry);
-    appendLogEntry(vessel.id, entry);
-
-    updateSatelliteHealth();
-    setupVesselSelection();
-    setupCommands();
-    setupAddVessel();
-    setupFontSize();
-    setupTickSpeed();
-    setupAboutScreen();
-    setupTooltips();
-    setupMobileResize();
-    startGameLoop();
-  }
+  setupCodex();
+  setupOperator();
+  setupFontSize();
+  setupTickSpeed();
+  setupAboutScreen();
+  setupTooltips();
+  setupMobileResize();
+  refresh();
+  startGameLoop();
 }
 
 init();

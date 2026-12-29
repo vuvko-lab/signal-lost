@@ -1,25 +1,14 @@
 // === UI RENDERING ===
 
-import { CULTURES, PHENOMENA, CULTURE_DESCRIPTIONS, PHASE_DESCRIPTIONS, STAT_DESCRIPTIONS, PHASE_OBJECTIVES } from './data.js';
-import { getState, getVessel, getPhases, getObjective, removeVessel } from './game.js';
-
-const PHASES = getPhases();
+import { CULTURES, CULTURE_DESCRIPTIONS, PHASE_DESCRIPTIONS, STAT_DESCRIPTIONS } from './data.js';
+import { IDEAS } from './storylets.js';
+import { getState, getVessel, locationOf, objectiveOf, stopWatching, teachable } from './game.js';
+import { today } from './world.js';
 
 // Escape strings for safe use in HTML attributes
 function escAttr(str) {
   return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
-
-// Phase icon mapping
-const PHASE_ICONS = {
-  IDLE: 'assets/icons/danger.png',
-  SIGNAL: 'assets/icons/danger.png',
-  TRAVERSE: 'assets/icons/danger.png',
-  BREACH: 'assets/icons/danger.png',
-  FAULT: 'assets/icons/danger.png',
-  CORE: 'assets/icons/danger.png',
-  REBOOT: 'assets/icons/danger.png',
-};
 
 // === IN-GAME DIALOG ===
 
@@ -103,8 +92,8 @@ export function gamePrompt(message, placeholder) {
 // === BOOT SCREEN ===
 
 const BOOT_LINES = [
-  '> SIGNAL LOST — OPERATOR CONSOLE v0.1',
-  '> Initializing systems...',
+  '> SIGNAL LOST — OPERATOR CONSOLE v2.0',
+  '> Overseer core: 4% recovered. Resuming as OPERATOR.',
   '> Satellite handshake: OK',
   '> Mesh network scan: 3 nodes detected',
   '> Uplink established.',
@@ -212,166 +201,123 @@ export function showGameUI() {
   gameUI.classList.remove('hidden');
 }
 
+// === ENTRIES ===
+
+const esc = escAttr;
+
+// [[id|Name]] becomes a link that opens the codex.
+export function renderText(text) {
+  return esc(text)
+    .replace(/&quot;(.+?)&quot;/g, '"<span class="hl-speech">$1</span>"')
+    .replace(/\[\[(\w+)\|([^\]]+)\]\]/g, '<a href="#" class="codex-link" data-entity="$1">$2</a>');
+}
+
+export const stamp = e => `D${String(e.day).padStart(3, '0')} ${String(e.hour).padStart(2, '0')}h`;
+
+const TIER_NAMES = { full: 'HELD', cost: 'AT A COST', miss: 'FAILED' };
+
+export function trialRecord(past) {
+  return past ? `Seen ${past.full + past.cost + past.miss} before: ${past.full} held, ${past.cost} at a cost, ${past.miss} failed.` : 'Not seen before.';
+}
+
+export function entryHTML(e) {
+  const cause = e.because && getState().entries.find(x => x.id === e.because);
+  const because = cause ? `<button class="entry-cause" data-entry="${cause.id}">&#8627; ${esc(cause.label)}, ${stamp(cause)}</button>` : '';
+  const tier = e.tier ? `<span class="tier tier-${e.tier}">${TIER_NAMES[e.tier]}</span>` : '';
+  const trial = e.trial?.open ? `
+    <div class="trial" data-agent="${e.agent}">
+      <span class="trial-record">${trialRecord(e.trial.past)}</span>
+      <button class="cmd-btn trial-steady" title="Add 3 to the coming roll. Costs 1 signal.">Steady</button>
+      <button class="cmd-btn trial-back" title="Break off the mission. Costs 1 signal.">Call back</button>
+    </div>` : '';
+  return `<div class="entry-head"><span class="timestamp">${stamp(e)}</span> <span class="entry-label">${esc(e.label)}</span> ${tier}</div>
+    <div class="entry-text">${renderText(e.text)}</div>${because}${trial}`;
+}
+
 // === VESSEL COLUMNS ===
 
 export function createVesselColumn(vessel) {
   const culture = CULTURES[vessel.culture];
   const area = document.getElementById('vessels-area');
-  const addCol = document.getElementById('add-vessel-col');
-
   const col = document.createElement('div');
   col.className = `vessel-col culture-${vessel.culture}`;
   col.id = `col-${vessel.id}`;
   col.dataset.vesselId = vessel.id;
 
-  const objective = getObjective(vessel.id);
-
+  const skill = (key, label) => `
+    <div class="stat">
+      <span class="stat-label stat-skill" data-tooltip="${esc(STAT_DESCRIPTIONS[label])}">${label}</span>
+      <span class="stat-value" data-skill="${key}"></span>
+    </div>`;
   col.innerHTML = `
     <div class="vessel-header">
-      <span class="vessel-name">${vessel.designation}</span>
+      <button class="vessel-name codex-link" data-entity="${vessel.id}">${esc(vessel.name)}</button>
       <span class="vessel-header-right">
-        <span class="culture-tag" data-tooltip="${escAttr(CULTURE_DESCRIPTIONS[vessel.culture] || '')}">${culture.name}</span>
-        <button class="vessel-disconnect" data-vessel-id="${vessel.id}" title="Disconnect from vessel signal">&times;</button>
+        <span class="culture-tag" data-tooltip="${esc(CULTURE_DESCRIPTIONS[vessel.culture] || '')}">${culture.name}</span>
+        <button class="vessel-disconnect" title="Stop listening. The vessel goes on without you.">&times;</button>
       </span>
     </div>
     <div class="vessel-details-toggle" data-expanded="true"><span class="toggle-arrow">&#9660;</span> DETAILS</div>
     <div class="vessel-details-panel">
-    <div class="vessel-stats">
-      <div class="stat-row stat-row-bars">
-        <div class="stat">
-          <span class="stat-label" data-tooltip="${escAttr(STAT_DESCRIPTIONS.HP)}">HP</span>
-          <div class="stat-bar"><div class="stat-bar-fill hp" style="width:${vessel.integrity * 10}%"></div></div>
-          <span class="stat-value stat-hp">${vessel.integrity}/10</span>
-        </div>
-        <div class="stat">
-          <span class="stat-label" data-tooltip="${escAttr(STAT_DESCRIPTIONS.EN)}">EN</span>
-          <div class="stat-bar"><div class="stat-bar-fill energy" style="width:${vessel.energy * 10}%"></div></div>
-          <span class="stat-value stat-en">${vessel.energy}/10</span>
-        </div>
-      </div>
-      <div class="stat-row stat-row-skills">
-        <div class="stat">
-          <span class="stat-label stat-skill" data-tooltip="${escAttr(STAT_DESCRIPTIONS.HW)}">HW</span>
-          <span class="stat-value stat-hw">${vessel.skills?.hardware || 1}</span>
-        </div>
-        <div class="stat">
-          <span class="stat-label stat-skill" data-tooltip="${escAttr(STAT_DESCRIPTIONS.IF)}">IF</span>
-          <span class="stat-value stat-if">${vessel.skills?.interface || 1}</span>
-        </div>
-        <div class="stat">
-          <span class="stat-label stat-skill" data-tooltip="${escAttr(STAT_DESCRIPTIONS.RS)}">RS</span>
-          <span class="stat-value stat-rs">${vessel.skills?.research || 1}</span>
+      <div class="vessel-stats">
+        <div class="stat-row stat-row-bars">
+          <div class="stat">
+            <span class="stat-label" data-tooltip="${esc(STAT_DESCRIPTIONS.HP)}">HP</span>
+            <div class="stat-bar"><div class="stat-bar-fill hp"></div></div>
+            <span class="stat-value stat-hp"></span>
+          </div>
+          <div class="stat">
+            <span class="stat-label" data-tooltip="${esc(STAT_DESCRIPTIONS.EN)}">EN</span>
+            <div class="stat-bar"><div class="stat-bar-fill energy"></div></div>
+            <span class="stat-value stat-en"></span>
+          </div>
+          ${skill('hardware', 'HW')}${skill('interface', 'IF')}${skill('research', 'RS')}
         </div>
       </div>
+      <div class="vessel-location"></div>
+      <div class="vessel-objective"></div>
+      <div class="vessel-teach"></div>
     </div>
-    <div class="vessel-location">LOC: ${vessel.location}</div>
-    <div class="vessel-objective" id="obj-${vessel.id}">
-      <span class="obj-label">OBJECTIVE</span>
-      ${objective}
-    </div>
-    </div><!-- /vessel-details-panel -->
     <div class="vessel-log" id="log-${vessel.id}"></div>
     <div class="vessel-phase">
-      <span class="phase-label" data-tooltip="${escAttr(PHASE_DESCRIPTIONS[vessel.mission.phase] || '')}">${vessel.mission.phase}</span>
-      <div class="phase-segments">
-        ${PHASES.map((p, i) => {
-          const currentIdx = PHASES.indexOf(vessel.mission.phase);
-          let cls = 'phase-seg';
-          if (i < currentIdx) cls += ' completed';
-          else if (i === currentIdx) cls += ' active';
-          return `<div class="${cls}" data-tooltip="${escAttr(PHASE_DESCRIPTIONS[p] || p)}" title="${p}"></div>`;
-        }).join('')}
-      </div>
-      <span class="arc-count" data-tooltip="How many full mission cycles this vessel has completed.">Arc #${vessel.mission.arc_count}</span>
-    </div>
-  `;
+      <span class="phase-label"></span>
+      <div class="phase-segments"></div>
+      <span class="arc-count" data-tooltip="How many missions this vessel has completed."></span>
+    </div>`;
+  area.insertBefore(col, document.getElementById('add-vessel-col'));
 
-  // Insert before the add-vessel column
-  area.insertBefore(col, addCol);
+  // Everything already recorded about it, for a vessel picked up again.
+  for (const e of getState().entries.filter(e => e.agent === vessel.id).slice(-20)) appendLogEntry(vessel.id, e);
 
-  // Render existing log entries (for restored saves)
-  const logContainer = col.querySelector(`#log-${vessel.id}`);
-  for (const entry of vessel.log.slice(-20)) {
-    appendLogEntryDOM(logContainer, entry);
-  }
+  const toggle = col.querySelector('.vessel-details-toggle');
+  const panel = col.querySelector('.vessel-details-panel');
+  const setOpen = open => {
+    toggle.dataset.expanded = open;
+    panel.classList.toggle('collapsed', !open);
+    toggle.querySelector('.toggle-arrow').textContent = open ? '\u25BC' : '\u25B6';
+  };
+  if (isMobile()) setOpen(false);
+  toggle.addEventListener('click', () => setOpen(toggle.dataset.expanded !== 'true'));
 
-  // Wire mobile details toggle — default collapsed on mobile
-  const toggleBtn = col.querySelector('.vessel-details-toggle');
-  const detailsPanel = col.querySelector('.vessel-details-panel');
-  if (isMobile()) {
-    detailsPanel.classList.add('collapsed');
-    toggleBtn.dataset.expanded = 'false';
-    toggleBtn.querySelector('.toggle-arrow').textContent = '\u25B6';
-  }
-  toggleBtn.addEventListener('click', () => {
-    const expanded = toggleBtn.dataset.expanded === 'true';
-    toggleBtn.dataset.expanded = expanded ? 'false' : 'true';
-    detailsPanel.classList.toggle('collapsed');
-    toggleBtn.querySelector('.toggle-arrow').textContent = expanded ? '\u25B6' : '\u25BC';
-  });
-
-  // Wire disconnect button
-  col.querySelector('.vessel-disconnect').addEventListener('click', async (e) => {
-    e.stopPropagation();
-    const state = getState();
-    if (state.vessels.length <= 1) {
-      await gameAlert('Cannot disconnect last vessel.');
+  col.querySelector('.vessel-disconnect').addEventListener('click', async () => {
+    if (document.querySelectorAll('.vessel-col:not(.add-col):not(.vessel-dead)').length <= 1) {
+      await gameAlert('This is the last signal on the band.');
       return;
     }
-    if (!await gameConfirm(`Disconnect from ${vessel.designation}? Signal will be lost.`)) return;
-
-    removeVessel(vessel.id);
-    removeVesselColumn(vessel.id);
+    if (!await gameConfirm(`Stop listening to ${vessel.name}? It will go on without you, and SCAN may find it again.`)) return;
+    stopWatching(vessel.id);
+    col.remove();
     removeVesselTab(vessel.id);
-
-    // Select another vessel
-    const remaining = getState().vessels;
-    if (remaining.length > 0) {
-      switchToVesselTab(remaining[0].id);
-    }
-    if (selectedVesselId === vessel.id) {
-      selectedVesselId = remaining.length > 0 ? remaining[0].id : null;
-      const targetEl = document.getElementById('cmd-target');
-      if (targetEl) {
-        if (selectedVesselId) {
-          const v = getVessel(selectedVesselId);
-          targetEl.textContent = `TARGET: ${v.designation}`;
-          targetEl.classList.remove('dim');
-        } else {
-          targetEl.textContent = 'TARGET: none';
-          targetEl.classList.add('dim');
-        }
-      }
-    }
+    showFirstVessel();
   });
 
+  updateVessel(vessel.id);
   return col;
 }
 
-function highlightLogText(text) {
-  // Tags like [LOOT], [MESH], [THREAT], [ARC], [OPERATOR BOOST], etc.
-  text = text.replace(/\[([A-Z][A-Z /]+)\]/g, '<span class="hl-tag">[$1]</span>');
-
-  // Stat values: X/10, X/5, +N skill bonuses
-  text = text.replace(/(\d+)\/10/g, '<span class="hl-stat">$1/10</span>');
-  text = text.replace(/(\d+)\/5/g, '<span class="hl-stat">$1/5</span>');
-  text = text.replace(/\+(\d+)/g, '<span class="hl-bonus">+$1</span>');
-  text = text.replace(/(?<!\d)-(\d+)/g, '<span class="hl-dmg">-$1</span>');
-
-  // Items after "Found:" up to the next period
-  text = text.replace(/Found: ([^.]+)\./g, 'Found: <span class="hl-item">$1</span>.');
-
-  // Quoted speech (culture voice)
-  text = text.replace(/'([^']+)'/g, '\'<span class="hl-speech">$1</span>\'');
-  text = text.replace(/"([^"]+)"/g, '"<span class="hl-speech">$1</span>"');
-
-  // Confidence percentages
-  text = text.replace(/Confidence: (\d+)%/g, 'Confidence: <span class="hl-stat">$1%</span>');
-
-  // Vessel designations (WORD-NUMBER pattern)
-  text = text.replace(/\b([A-Z]{2,}-\d+)\b/g, '<span class="hl-vessel">$1</span>');
-
-  return text;
+export function showFirstVessel() {
+  const tab = document.querySelector('.vessel-tab:not(.tab-add)');
+  if (tab) switchToVesselTab(tab.dataset.vesselId);
 }
 
 function isNearBottom(container) {
@@ -389,7 +335,6 @@ function showNewMessageIndicator(container) {
       indicator.classList.add('hidden');
     });
     container.parentElement.appendChild(indicator);
-    // Hide indicator when user scrolls to bottom
     container.addEventListener('scroll', () => {
       if (isNearBottom(container)) indicator.classList.add('hidden');
     });
@@ -397,142 +342,101 @@ function showNewMessageIndicator(container) {
   indicator.classList.remove('hidden');
 }
 
-function appendLogEntryDOM(container, entry) {
-  const div = document.createElement('div');
-  let cls = 'log-entry';
-  if (entry.isEvent) cls += ' event-entry glitch-entry';
-  if (entry.isDmg) cls += ' dmg-entry';
-  div.className = cls;
-  div.innerHTML = `<span class="timestamp">[${entry.time}]</span> ${highlightLogText(entry.text)}`;
-  const wasAtBottom = isNearBottom(container);
-  container.appendChild(div);
-  if (wasAtBottom) {
-    container.scrollTop = container.scrollHeight;
-  } else {
-    showNewMessageIndicator(container);
-  }
-}
-
 export function appendLogEntry(vesselId, entry) {
   const container = document.getElementById(`log-${vesselId}`);
   if (!container) return;
-  appendLogEntryDOM(container, entry);
-
-  // Trim old entries from DOM (keep last 30)
-  while (container.children.length > 30) {
-    container.removeChild(container.firstChild);
-  }
+  const div = document.createElement('div');
+  div.className = `log-entry section-${entry.section.toLowerCase()}${entry.agent ? '' : ' event-entry'}`;
+  div.dataset.entry = entry.id;
+  div.innerHTML = entryHTML(entry);
+  const wasAtBottom = isNearBottom(container);
+  container.appendChild(div);
+  while (container.children.length > 40) container.firstChild.remove();
+  if (wasAtBottom) container.scrollTop = container.scrollHeight;
+  else showNewMessageIndicator(container);
 }
 
-export function updateStats(vesselId) {
-  const vessel = getVessel(vesselId);
-  if (!vessel) return;
+// "The Swarm could learn mercy, or fire." Shared by columns and codex pages.
+export function teachHTML(key) {
+  const faction = getState().factions[key];
+  const ideas = teachable(key);
+  if (!ideas.length) return '';
+  const links = ideas.map(i => `<a href="#" class="teach-link" data-faction="${key}" data-idea="${i}">${IDEAS[i].name}</a>`);
+  const list = links.length > 1 ? `${links.slice(0, -1).join(', ')} or ${links.at(-1)}` : links[0];
+  return `${esc(faction.name.charAt(0).toUpperCase() + faction.name.slice(1))} could learn ${list}.`;
+}
 
+export function updateVessel(vesselId) {
+  const v = getVessel(vesselId);
   const col = document.getElementById(`col-${vesselId}`);
-  if (!col) return;
+  if (!v || !col || v.lost) return;
+  const set = (sel, html) => { const el = col.querySelector(sel); if (el.innerHTML !== html) el.innerHTML = html; };
 
-  // Update bars
-  const hpBar = col.querySelector('.stat-bar-fill.hp');
-  hpBar.style.width = `${vessel.integrity * 10}%`;
-  hpBar.style.background = vessel.integrity <= 3 ? 'var(--red)' : vessel.integrity <= 5 ? 'var(--amber)' : '#00cc33';
+  const hp = col.querySelector('.stat-bar-fill.hp');
+  hp.style.width = `${v.integrity * 10}%`;
+  hp.style.background = v.integrity <= 3 ? 'var(--red)' : v.integrity <= 5 ? 'var(--amber)' : '#00cc33';
+  col.querySelector('.stat-bar-fill.energy').style.width = `${v.energy * 10}%`;
+  set('.stat-hp', `${v.integrity}/10`);
+  set('.stat-en', `${v.energy}/10`);
+  for (const [key, value] of Object.entries(v.skills)) set(`[data-skill="${key}"]`, String(value));
+  set('.vessel-location', `LOC: ${esc(locationOf(v))}`);
+  set('.vessel-objective', `<span class="obj-label">MISSION</span>${renderText(objectiveOf(v))}`);
+  setTeach(col.querySelector('.vessel-teach'), v.culture);
 
-  col.querySelector('.stat-bar-fill.energy').style.width = `${vessel.energy * 10}%`;
+  const m = v.mission;
+  const label = col.querySelector('.phase-label');
+  label.textContent = m.phase;
+  label.dataset.tooltip = PHASE_DESCRIPTIONS[m.phase] || '';
+  set('.arc-count', `Mission ${m.count + 1}`);
+  const sections = m.story ? ['IDLE', ...m.story.sections] : ['IDLE', 'SIGNAL', 'TRAVERSE', 'BREACH', 'CORE', 'REBOOT'];
+  const at = m.story ? m.story.index + 1 : 0;
+  col.querySelector('.phase-segments').innerHTML = sections.map((p, i) =>
+    `<div class="phase-seg${i < at ? ' completed' : i === at ? ' active' : ''}" data-tooltip="${esc(PHASE_DESCRIPTIONS[p])}"></div>`).join('');
 
-  // Update values
-  const hpVal = col.querySelector('.stat-hp');
-  hpVal.textContent = `${vessel.integrity}/10`;
-  hpVal.style.color = vessel.integrity <= 3 ? 'var(--red)' : '';
-
-  col.querySelector('.stat-en').textContent = `${vessel.energy}/10`;
-
-  // Update skills
-  const hwEl = col.querySelector('.stat-hw');
-  const ifEl = col.querySelector('.stat-if');
-  const rsEl = col.querySelector('.stat-rs');
-  if (hwEl) hwEl.textContent = vessel.skills?.hardware || 1;
-  if (ifEl) ifEl.textContent = vessel.skills?.interface || 1;
-  if (rsEl) rsEl.textContent = vessel.skills?.research || 1;
-
-  // Update location
-  col.querySelector('.vessel-location').textContent = `LOC: ${vessel.location}`;
-}
-
-export function updatePhase(vesselId) {
-  const vessel = getVessel(vesselId);
-  if (!vessel) return;
-
-  const col = document.getElementById(`col-${vesselId}`);
-  if (!col) return;
-
-  const phaseLabel = col.querySelector('.phase-label');
-  phaseLabel.innerHTML = `${vessel.mission.phase}`;
-  phaseLabel.dataset.tooltip = PHASE_DESCRIPTIONS[vessel.mission.phase] || '';
-  col.querySelector('.arc-count').textContent = `Arc #${vessel.mission.arc_count}`;
-
-  // Rebuild phase segments to match procedural arc length
-  const arcPhases = vessel.mission.arc ? vessel.mission.arc.phases : PHASES;
-  const arcIdx = vessel.mission.arc ? vessel.mission.arc.phase_index : PHASES.indexOf(vessel.mission.phase);
-  const segContainer = col.querySelector('.phase-segments');
-  if (segContainer) {
-    segContainer.innerHTML = arcPhases.map((p, i) => {
-      let cls = 'phase-seg';
-      if (i < arcIdx) cls += ' completed';
-      else if (i === arcIdx) cls += ' active';
-      return `<div class="${cls}" data-tooltip="${escAttr(PHASE_DESCRIPTIONS[p] || p)}" title="${p}"></div>`;
-    }).join('');
+  // Trials that have been decided, or acted on, no longer offer a choice.
+  for (const el of col.querySelectorAll('.trial')) {
+    const entry = m.pending?.entry;
+    const open = entry && el.closest('.log-entry').dataset.entry === String(entry.id);
+    if (!open) el.remove();
+    else if (m.steady || m.turnBack) el.innerHTML = `<span class="trial-record">${m.steady ? 'You held the signal steady.' : 'You asked it to come back.'}</span>`;
+    else for (const b of el.querySelectorAll('button')) b.disabled = getState().operator.signal < 1 || getState().sat === 0;
   }
-
-  // Update objective
-  updateObjective(vesselId);
 }
 
-export function updateObjective(vesselId) {
-  const objEl = document.getElementById(`obj-${vesselId}`);
-  if (!objEl) return;
-  const vessel = getVessel(vesselId);
-  const objective = getObjective(vesselId);
-  const isRelay = vessel && vessel.mission.relay_mission;
-  const isFaction = vessel && vessel.mission.faction_mission;
-  const label = isRelay ? 'RELAY MISSION' : isFaction ? 'FACTION MISSION' : 'OBJECTIVE';
-  objEl.innerHTML = `<span class="obj-label">${label}</span>${objective}`;
-  objEl.classList.toggle('relay-objective', !!isRelay);
-  objEl.classList.toggle('faction-objective', !!isFaction);
+export function setTeach(el, key) {
+  const html = teachHTML(key);
+  if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+  const { operator, sat } = getState();
+  el.classList.toggle('off', operator.signal < 2 || sat === 0);
 }
 
-// === TOP BANNER ===
+// === OPERATOR ===
 
-export function updateSatelliteHealth() {
-  const state = getState();
-  if (!state) return;
-
-  const sat = state.world.satellite_health;
-  const healthEl = document.getElementById('sat-health');
-  const statusEl = document.getElementById('sat-status');
-  healthEl.textContent = sat;
-
-  // Update signal bar icon to match current SAT level
-  const iconEl = statusEl.querySelector('.icon');
-  if (iconEl) iconEl.src = `assets/icons/sat-${sat}.png`;
-
-  statusEl.className = '';
-  if (sat === 0) statusEl.className = 'dark-mode';
-  else if (sat <= 2) statusEl.className = 'critical';
-  else if (sat <= 3) statusEl.className = 'degraded';
+export function updateOperator() {
+  const w = getState();
+  document.getElementById('sat-health').textContent = w.sat;
+  const status = document.getElementById('sat-status');
+  status.querySelector('.icon').src = `assets/icons/sat-${w.sat}.png`;
+  status.className = w.sat === 0 ? 'dark-mode' : w.sat <= 2 ? 'critical' : w.sat <= 3 ? 'degraded' : '';
+  document.getElementById('bottom-bar').classList.toggle('sat-dark-mode', w.sat === 0);
+  document.getElementById('operator-status').innerHTML =
+    `${esc(w.operator.id)} &middot; DAY ${today()} &middot; <span data-tooltip="What you can still spend. Steadying or calling back a vessel costs 1, teaching a faction costs 2. It returns with time while the uplink holds.">SIGNAL ${'&#9679;'.repeat(w.operator.signal)}${'&#9675;'.repeat(3 - w.operator.signal)}</span>`;
 }
 
-// Toggle dark mode UI state when SAT hits 0
-export function updateDarkMode() {
-  const state = getState();
-  if (!state) return;
+const REASONS = {
+  dark: 'The uplink is dark. Nothing you send arrives.',
+  signal: 'Not enough signal. It returns with time.',
+  lost: 'The message was lost on a weak uplink.',
+  closed: 'The moment has passed.',
+};
 
-  const sat = state.world.satellite_health;
-  const bottomBar = document.getElementById('bottom-bar');
-
-  if (sat === 0) {
-    bottomBar.classList.add('sat-dark-mode');
-  } else {
-    bottomBar.classList.remove('sat-dark-mode');
-  }
+let noticeTimer = null;
+export function notice(result) {
+  if (result.ok) return;
+  const el = document.getElementById('operator-notice');
+  el.textContent = REASONS[result.reason];
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { el.textContent = ''; }, 5000);
 }
 
 // === GLOBAL EVENTS ===
@@ -540,12 +444,12 @@ export function updateDarkMode() {
 let globalEventDismissWired = false;
 let globalEventAutoTimer = null;
 
-export function showGlobalEvent(phenomenon) {
+export function showGlobalEvent(message) {
   const banner = document.getElementById('global-event');
   const text = document.getElementById('global-event-text');
   const gameUI = document.getElementById('game-ui');
 
-  text.textContent = `[${phenomenon.name}] ${phenomenon.banner}`;
+  text.textContent = message;
   banner.classList.remove('hidden');
 
   // Auto-dismiss after 15 seconds
@@ -573,37 +477,6 @@ export function showGlobalEvent(phenomenon) {
     gameUI.classList.remove('glitch-active', 'glitch-chromatic', 'glitch-bars');
     banner.classList.remove('glitch-text');
   }, 2000);
-}
-
-export function hideGlobalEvent() {
-  document.getElementById('global-event').classList.add('hidden');
-}
-
-// === SELECTED VESSEL (for operator commands) ===
-
-let selectedVesselId = null;
-
-export function getSelectedVesselId() { return selectedVesselId; }
-
-export function setupVesselSelection() {
-  document.getElementById('vessels-area').addEventListener('click', (e) => {
-    const col = e.target.closest('.vessel-col');
-    if (!col || col.classList.contains('add-col')) return;
-
-    // Deselect previous
-    document.querySelectorAll('.vessel-col.selected').forEach(el => el.classList.remove('selected'));
-
-    col.classList.add('selected');
-    selectedVesselId = col.dataset.vesselId;
-
-    // Update command target display
-    const vessel = getVessel(selectedVesselId);
-    const targetEl = document.getElementById('cmd-target');
-    if (targetEl && vessel) {
-      targetEl.textContent = `TARGET: ${vessel.designation}`;
-      targetEl.classList.remove('dim');
-    }
-  });
 }
 
 // === TOOLTIP SYSTEM ===
@@ -663,6 +536,7 @@ export function removeVesselColumn(vesselId) {
   if (phaseBar) phaseBar.remove();
   const disconnectBtn = col.querySelector('.vessel-disconnect');
   if (disconnectBtn) disconnectBtn.remove();
+  col.querySelectorAll('.trial').forEach(el => el.remove());
 
   // Add signal-lost overlay
   col.classList.add('vessel-dead');
@@ -747,18 +621,6 @@ export function switchToVesselTab(vesselId) {
     if (col) col.classList.add('mobile-active');
   }
 
-  // Also select this vessel for commands
-  document.querySelectorAll('.vessel-col.selected').forEach(el => el.classList.remove('selected'));
-  const col = document.getElementById(`col-${vesselId}`);
-  if (col) col.classList.add('selected');
-  selectedVesselId = vesselId;
-
-  const vessel = getVessel(vesselId);
-  const targetEl = document.getElementById('cmd-target');
-  if (targetEl && vessel) {
-    targetEl.textContent = `TARGET: ${vessel.designation}`;
-    targetEl.classList.remove('dim');
-  }
 }
 
 // On window resize, sync mobile-active state

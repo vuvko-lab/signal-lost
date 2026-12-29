@@ -650,12 +650,6 @@ html, body {
   border-top: 1px solid var(--border);
 }
 
-#cmd-target {
-  font-family: var(--font-ui);
-  font-size: var(--fs-base);
-  min-width: 120px;
-  transition: color 0.3s;
-}
 
 .cmd-btn {
   background: transparent;
@@ -985,11 +979,6 @@ html, body {
     padding: 6px 10px;
   }
 
-  #cmd-target {
-    width: 100%;
-    text-align: center;
-    min-width: auto;
-  }
 
   .cmd-btn {
     padding: 6px 10px;
@@ -1330,4 +1319,79 @@ html, body {
 }
 .vessel-dismiss:hover {
   background: rgba(255, 51, 51, 0.2);
+}
+
+/* === ENTRIES, CODEX LINKS AND CHOICES === */
+button.codex-link, .entry-cause {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+a { cursor: pointer; }
+.codex-link { color: var(--green); text-shadow: 0 0 4px var(--glow); text-decoration: underline dotted var(--green-dim) 1px; text-underline-offset: 4px; }
+.codex-link:hover, .teach-link:hover { background: var(--green-dark); }
+button.vessel-name { letter-spacing: inherit; text-decoration: none; }
+.log-entry { color: #a9c9a9; margin-bottom: 10px; }
+.log-entry.event-entry { color: #d9bd80; }
+.entry-label { color: var(--cyan); opacity: 0.8; }
+.event-entry .entry-label { color: var(--amber); }
+.entry-cause { display: block; color: #6f9f6f; }
+.entry-cause:hover { color: var(--green); }
+.tier { padding: 0 5px; border: 1px solid currentColor; font-size: 0.8em; }
+.tier-full { color: var(--green); }
+.tier-cost { color: var(--amber); }
+.tier-miss { color: #ff6b6b; }
+.trial { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; padding: 6px 8px; border-left: 2px solid var(--amber); }
+.trial-record { flex: 1 1 100%; color: #d9bd80; }
+.trial .cmd-btn { flex: 0 0 auto; padding: 2px 12px; font-size: var(--fs-base); color: var(--green); }
+.vessel-teach { padding: 6px 12px; color: #6f9f6f; border-bottom: 1px solid var(--border); }
+.teach-link { color: #ffd966; text-decoration: underline dotted 1px; text-underline-offset: 4px; }
+.off .teach-link { color: #6f9f6f; }
+#operator-status { color: #6f9f6f; }
+#operator-notice { flex: 1; color: var(--amber); }
+#bottom-bar #codex-btn { opacity: 1; pointer-events: auto; order: -1; color: var(--green); flex: 0 0 auto; }
+#bottom-bar.sat-dark-mode #dark-mode-overlay { left: 120px; }
+
+#codex-overlay { position: fixed; inset: 0; z-index: 800; background: rgba(0, 0, 0, 0.7); display: flex; justify-content: flex-end; }
+#codex-overlay.hidden { display: none; }
+#codex-panel {
+  width: min(860px, 100%);
+  height: 100%;
+  background: var(--panel);
+  border-left: 1px solid var(--green-dim);
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 230px minmax(0, 1fr);
+}
+#codex-header { grid-column: 1 / 3; display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--border); font-size: var(--fs-header); letter-spacing: 3px; }
+#codex-close { background: none; border: 1px solid var(--border); color: var(--green); width: 32px; height: 32px; font-size: var(--fs-title); cursor: pointer; }
+#codex-index { overflow-y: auto; padding: 8px 0 24px; border-right: 1px solid var(--border); }
+#codex-index h3, #codex-page h3 { color: #6f9f6f; font-size: var(--fs-base); font-weight: 400; letter-spacing: 2px; }
+#codex-index h3 { padding: 12px 16px 2px; }
+#codex-index h3:empty { display: none; }
+#codex-index button { display: block; width: 100%; padding: 4px 16px; background: none; border: 0; color: var(--green); font: inherit; text-align: left; cursor: pointer; }
+#codex-index button:hover, #codex-index .current { background: var(--green-dark); }
+#codex-index .gone { color: #6f9f6f; text-decoration: line-through; }
+#codex-page { overflow-y: auto; padding: 16px 24px 40px; color: #a9c9a9; }
+#codex-page h2 { font-size: var(--fs-header); color: var(--green); margin-bottom: 6px; }
+#codex-page h3 { margin: 20px 0 8px; }
+.codex-teach { margin-top: 10px; color: #6f9f6f; }
+.codex-marks { list-style: none; }
+.codex-marks li { margin-bottom: 4px; }
+.codex-marks .entry-cause { display: inline; }
+.codex-entry { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.codex-entry.found { background: rgba(255, 176, 0, 0.12); }
+.signs { border-collapse: collapse; width: 100%; }
+.signs th { color: #6f9f6f; font-weight: 400; }
+.signs td, .signs th { padding: 3px 12px 3px 0; text-align: left; vertical-align: top; }
+
+@media (max-width: 767px) {
+  #codex-panel { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); }
+  #codex-header { grid-column: 1; }
+  #codex-index { max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--border); }
+  #codex-page { padding: 12px 16px 32px; }
+  #operator-notice:empty { display: none; }
+  #operator-status { flex: 1; }
 }

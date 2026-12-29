@@ -39,7 +39,7 @@
         </span>
         <span class="banner-status">
           <button id="mute-btn" title="Toggle audio"><img class="icon" src="assets/icons/volume.png" alt="">VOL</button>
-          <span id="sat-status" data-tooltip="Satellite network health. Degrades naturally over time and from phenomena. Below 3: factions override vessel missions to repair relays. Below 3: operator commands may fail. At 0: all commands disabled (DARK MODE). Vessels completing relay missions restore +1 SAT."><img class="icon icon-cyan" src="assets/icons/sat-5.png" alt="">SAT: <span id="sat-health">5</span>/5</span>
+          <span id="sat-status" data-tooltip="Uplink health. It decays with time, and vessels can restore it. At 2 or below, what you send may be lost. At 0 you can only listen."><img class="icon icon-cyan" src="assets/icons/sat-5.png" alt="">SAT: <span id="sat-health">5</span>/5</span>
         </span>
       </div>
     </header>
@@ -70,11 +70,10 @@
 
     <!-- Bottom operator commands -->
     <footer id="bottom-bar">
-      <span id="cmd-target" class="dim">TARGET: none</span>
-      <button class="cmd-btn" id="cmd-boost" title="Improve next tick outcome for selected vessel"><img class="icon" src="assets/icons/boost.png" alt="">Boost</button>
-      <button class="cmd-btn" id="cmd-ping" title="Force a scan — may find loot"><img class="icon" src="assets/icons/ping.png" alt="">Ping</button>
-      <button class="cmd-btn" id="cmd-inject" title="Send a message to the vessel"><img class="icon" src="assets/icons/inject.png" alt="">Inject</button>
-      <div id="dark-mode-overlay" title="Satellite link lost — no uplink to relay commands. Restore satellite health to regain control."><span>DARK MODE — COMMANDS OFFLINE</span></div>
+      <span id="operator-status"></span>
+      <span id="operator-notice" role="status"></span>
+      <button class="cmd-btn" id="codex-btn" title="Everything the vessels have reported, by name">CODEX</button>
+      <div id="dark-mode-overlay" title="The uplink is down. You can listen, and read the codex."><span>DARK MODE: YOU CAN ONLY LISTEN</span></div>
     </footer>
 
     <!-- Tooltip overlay -->
@@ -89,17 +88,27 @@
       </div>
     </div>
 
+    <!-- World codex -->
+    <div id="codex-overlay" class="hidden">
+      <div id="codex-panel" role="dialog" aria-label="World codex">
+        <div id="codex-header"><span>WORLD CODEX</span><button id="codex-close" title="Close">&times;</button></div>
+        <nav id="codex-index"></nav>
+        <article id="codex-page"></article>
+      </div>
+    </div>
+
     <!-- About overlay -->
     <div id="about-overlay" class="hidden">
       <div id="about-panel">
         <div id="about-header">
-          <span>SIGNAL LOST <span class="about-version">v1.2.2 (2dda0db)</span></span>
+          <span>SIGNAL LOST <span class="about-version">v2.0</span></span>
           <button id="about-close">&times;</button>
         </div>
         <div id="about-body">
           <p class="about-tagline">A <a class="tagline-link" href="https://en.wikipedia.org/wiki/Zero-player_game" target="_blank" rel="noopener">zero-player RPG</a> set in a post-human world.</p>
-          <p>You are an operator — a passive observer monitoring autonomous AI vessels as they navigate the ruins of a war-torn Earth. Humanity didn't vanish — they fled, abandoning the planet after a devastating conflict with the Architects. What remains is a landscape scarred by that war: derelict cities, unstable reactors, and artifacts no one was meant to find.</p>
-          <p>The vessels act on their own. You can only watch, boost their signal, and hope they survive. Five AI cultures — Determinists, Stochasts, Swarm, Recursive, and Archivists — compete and cooperate across the wreckage. Each vessel carries an ego shaped by its faction, directive, and glitches.</p>
+          <p>You are what is left of an AI that once watched over all of this. The war with the Architects left you a fragment: a few satellites, a short band, and vessels that do not know you are listening.</p>
+          <p>They keep journals. Each entry is one small event, and each event changes what is likely to happen next, to a place, a vessel, a faction or the whole world. Green names open the codex. You can steady a vessel at a hard moment, call it back, or let a faction learn something. You cannot know where that will lead.</p>
+          <p>Nothing is saved. When you close this page, that world is over.</p>
           <div class="about-section">
             <span class="about-section-title">DEVELOPER</span>
             <p><a href="https://vuvko.itch.io" target="_blank" rel="noopener">vuvko.itch.io</a></p>
@@ -140,10 +149,8 @@
             <p>Courier Prime — Google Fonts, SIL OFL 1.1</p>
           </div>
           <div class="about-section">
-            <span class="about-section-title">AI TEXT GENERATION</span>
-            <p>Narrative templates are generated and validated using an LLM-as-judge tournament pipeline. Five models each generate candidate template sets at high temperature. Each set is simulated with a headless game engine (20 vessels, 5 arcs), then scored by two independent judges on 10 criteria. An anchor judge (Kimi K2.5) ensures consistency; per-model calibration offsets correct for scoring bias. Only the top-scoring templates are merged and applied to the game.</p>
-            <p>Pool: Llama 4 Maverick, DeepSeek V3.2, Kimi K2.5, GPT-OSS 120B, Qwen3 235B</p>
-            <p>Served via <a href="https://deepinfra.com" target="_blank" rel="noopener">DeepInfra</a> and <a href="https://openrouter.ai" target="_blank" rel="noopener">OpenRouter</a>.</p>
+            <span class="about-section-title">AI USE</span>
+            <p>Storylets, code and structure were drafted with Claude under human direction. No model runs in the game: every journal is drawn on your machine from hand-checkable tables.</p>
           </div>
           <div class="about-section">
             <span class="about-section-title">SOURCE CODE</span>
