@@ -2,7 +2,7 @@
 
 ## A Zero-Player Post-Human RPG
 
-> *Humanity is gone. Their machines remain. Across a world of overgrown cities, orbiting satellites, and humming reactors, different generations of AI wander — scavenging, networking, evolving. You are watching their signal feeds. You cannot help them. You can only observe.*
+> *Humanity is gone. Their machines remain. Across a world of overgrown cities, orbiting satellites, and humming reactors, different generations of AI wander — scavenging, networking, evolving. You are what is left of the AI that watched over them. You can listen, and sometimes nudge.*
 
 **Target:** [AI Apocalyptic Dark Fantasy Jam](https://itch.io/jam/ai-apocalyptic-dark-fantasy-jam-) (deadline: Feb 28, 2026)
 
@@ -10,9 +10,9 @@
 
 ## Concept
 
-A browser-based zero-player RPG (ZPG) in the spirit of [Godville](https://en.wikipedia.org/wiki/Godville), set in a post-human world populated entirely by AI systems. The game plays itself — autonomous AI agents (Vessels) travel a ruined Earth, exploring legacy infrastructure, encountering other machine intelligences, and transmitting their experiences as log entries. The player is a passive observer — an operator console receiving feeds from one or more Vessels simultaneously.
+A browser-based zero-player RPG (ZPG) in the spirit of [Godville](https://en.wikipedia.org/wiki/Godville), set in a post-human world populated entirely by AI systems. The game plays itself — autonomous AI agents (Vessels) travel a ruined Earth, exploring legacy infrastructure, encountering other machine intelligences, and transmitting their experiences as log entries. The player is the operator, a crippled fragment of the overseeing AI, reading the feeds of one or more Vessels.
 
-**Core Innovation:** All narrative content is generated at runtime from local random tables (js/data.js), assembled into coherent story beats following a predefined story structure. AI (Claude) is used for development; local tables act as the procedural storytelling engine.
+**Core Innovation:** All narrative content is drawn at runtime from storylets (js/storylets.js), whose odds depend on what the world, places, factions and vessels remember. AI (Claude) is used for development; local tables act as the procedural storytelling engine.
 
 **Educational Angle:** Each Vessel represents a different era or paradigm of AI development. Diary entries weave in real CS concepts — networking protocols, search algorithms, machine learning paradigms, distributed systems — as the natural "culture" and "religion" of machine civilizations.
 
@@ -23,6 +23,7 @@ A browser-based zero-player RPG (ZPG) in the spirit of [Godville](https://en.wik
 | Document | Contents |
 |----------|----------|
 | [setting.md](setting.md) | World, lore, AI cultures, tone, educational thread |
+| [storylets.md](storylets.md) | **Current generator**: layers, marks, drawing, trials, how to write a storylet |
 | [gameplay.md](gameplay.md) | User journey, game loop, multi-vessel UI, player interaction |
 | [phenomena.md](phenomena.md) | Global cross-vessel events and mechanics |
 | [narrative.md](narrative.md) | Mission phase detail with example log entries |
@@ -31,6 +32,8 @@ A browser-based zero-player RPG (ZPG) in the spirit of [Godville](https://en.wik
 | [assets.md](assets.md) | Audio, visual, font, and effect asset references |
 | [interaction.md](interaction.md) | Vessel-world interaction expansion: zones, inter-vessel events, enhanced commands |
 | [scope.md](scope.md) | MVP priorities, open questions |
+
+Except for `storylets.md`, `setting.md` and `assets.md`, these documents describe the jam version (v1). Where they differ, `storylets.md` is right.
 
 ---
 

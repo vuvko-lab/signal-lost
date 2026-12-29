@@ -1,5 +1,7 @@
 # Mission Phase Detail & Narrative Examples
 
+> Describes the jam version (v1). The current generator is in [storylets.md](storylets.md).
+
 Each mission arc consists of 7 phases. This document details the local tables used, narrative template approach, CS educational thread, and example log entries for each phase.
 
 ---

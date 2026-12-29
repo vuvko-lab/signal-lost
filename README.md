@@ -6,7 +6,9 @@ A [zero-player RPG](https://en.wikipedia.org/wiki/Zero-player_game) set in a pos
 
 ## What Is This
 
-You are an operator — a passive observer monitoring AI vessel signal feeds through a CRT terminal interface. The vessels act on their own: exploring zones, encountering anomalies, trading loot, and dying. You can boost their signal, ping them, or inject a command, but you can't control them.
+You are the operator: what is left of an AI that once oversaw everything, crippled in the war. You read the journals of vessels that do not know you are listening. You can steady one at a hard moment, call it back, or let a faction learn something, but you can't control where that leads.
+
+Every entry changes what is likely to happen next, to a place, a vessel, a faction or the whole world. The codex keeps what has been reported. Nothing is saved: a reload is a new world.
 
 Five AI cultures compete and cooperate across the wreckage:
 
@@ -16,7 +18,7 @@ Five AI cultures compete and cooperate across the wreckage:
 - **Recursive** — Self-modifying evolutionary AI. Unstable, brilliant, constantly changing.
 - **Archivists** — Database/retrieval systems. Obsessive catalogers, knowledge hoarders.
 
-Each vessel carries an ego shaped by its faction, directive, and glitches. Missions follow a 7-phase arc (IDLE → SIGNAL → TRAVERSE → BREACH → FAULT → CORE → REBOOT) with procedural narrative generated entirely from local template tables.
+Each vessel carries an ego shaped by its faction, directive, and glitches. Missions follow a 7-section arc (IDLE → SIGNAL → TRAVERSE → BREACH → FAULT → CORE → REBOOT). Each entry is a [storylet](design/storylets.md), drawn by what the layers of the world remember.
 
 ## Inspired By
 
@@ -27,21 +29,27 @@ Each vessel carries an ego shaped by its faction, directive, and glitches. Missi
 
 - Vanilla HTML/CSS/JS — no framework, no build step
 - HTML5 Audio API — background music + layered ambient noise
-- All content generated client-side from template tables in `js/data.js`
+- All content generated client-side from storylets in `js/storylets.js`
 - Ships as a single HTML5 zip to itch.io
 
 ## Project Structure
 
 ```
 index.html          # Single entry point
-css/style.css       # All styling (~1400 lines), CRT effects
+css/style.css       # All styling, CRT effects
 js/
-  main.js           # Entry point, game loop, init
-  game.js           # Game state, phase machine, vessel logic
-  data.js           # All narrative/content tables (~1200 lines)
-  ui.js             # UI rendering and updates
+  main.js           # Entry point, game loop, input
+  game.js           # Vessel missions, world ticks, operator actions
+  director.js       # Draws storylets and applies what they change
+  storylets.js      # The storylets, marks and archetypes (content only)
+  world.js          # Layered state: world, places, factions, vessels
+  voice.js          # Faction speech habits
+  rng.js            # Seeded random numbers
+  data.js           # Cultures, names, places; the jam version's templates
+  ui.js             # Vessel columns, dialogs, boot screen
+  codex.js          # World codex
   audio.js          # Audio manager (music + ambient layers)
-  config.js         # Table configuration system
+tests/              # node tests/simulate.mjs plays 40 worlds and checks them
 design/             # Game design documents
 tools/              # LLM-as-judge pipeline (see below)
 assets/
@@ -52,7 +60,9 @@ assets/
 
 ## LLM-as-Judge Pipeline
 
-All narrative templates in `js/data.js` are generated and validated using an LLM-based quality assurance pipeline. No LLM calls happen at runtime — the pipeline runs offline during development to produce static template tables.
+> This pipeline belongs to the jam version. It evaluates the old templates in `js/data.js`, which the game no longer draws from.
+
+All narrative templates in `js/data.js` were generated and validated using an LLM-based quality assurance pipeline. No LLM calls happen at runtime — the pipeline runs offline during development to produce static template tables.
 
 ### Pipeline Overview
 

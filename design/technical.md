@@ -1,5 +1,7 @@
 # Technical Architecture
 
+> Describes the jam version (v1). The current generator is in [storylets.md](storylets.md).
+
 ## Tech Stack
 
 | Layer | Choice | Reason |

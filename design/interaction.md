@@ -1,5 +1,7 @@
 # Vessel-World Interaction — Design Expansion
 
+> Describes the jam version (v1). The current generator is in [storylets.md](storylets.md).
+
 ## Current State (Prototype)
 
 The prototype has vessels moving through a 7-phase mission arc with template-based log entries. Interactions are mostly cosmetic — stat changes happen per phase, but the world doesn't meaningfully react to vessel actions, and vessels don't affect each other.

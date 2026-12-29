@@ -1,5 +1,7 @@
 # Local Table System
 
+> Describes the jam version (v1). The current generator is in [storylets.md](storylets.md).
+
 All content generation uses local JS tables defined in `js/data.js`. No external API needed.
 
 ## Utilities
