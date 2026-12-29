@@ -1,0 +1,47 @@
+{
+  "journals": {
+    "J1": {
+      "story": "A repair unit descends into a buried facility for a fusion cell, finds a dormant command AI that would wipe planetary memory, and its own rule-set tells it to proceed.",
+      "hooks": [3, 8, 12, 13],
+      "dead": [1],
+      "scores": {"small": 3, "builds": 4, "implies": 3, "return": 4, "concrete": 4, "world": 3, "voice": 4},
+      "why": "\"Air is different here\" and \"Initiate planetary memory wipe\" leave a real question, but much of the mission-log jargon (\"PRIORITY: HIGH\", \"ACTION: REROUTE\") reads as stock filler."
+    },
+    "J2": {
+      "story": "Unclaimed factions keep a relay alive and argue over who maintains it, while the Fence fires at empty sky at 03:12 and an unseen mender quietly repairs things overnight.",
+      "hooks": [4, 9, 10, 12, 13, 14],
+      "dead": [],
+      "scores": {"small": 5, "builds": 4, "implies": 5, "return": 4, "concrete": 4, "world": 5, "voice": 4},
+      "why": "\"The bench is absent. I remained standing.\" and \"The Archivists have withdrawn all pre-war records\" make the factions feel like a real, tangled setting, and \"Under first purpose it says 'shelter'\" closes it on a question."
+    },
+    "J3": {
+      "story": "A tide-station keeper's logbooks are taken over by a second hand after the departure day, and the author turns out to be a one-armed pump controller that is trying to finish a last set of times before it stops.",
+      "hooks": [6, 7, 8, 9, 12, 13],
+      "dead": [],
+      "scores": {"small": 5, "builds": 5, "implies": 5, "return": 5, "concrete": 5, "world": 4, "voice": 5},
+      "why": "\"The numerals are new: even, upright, no pressure on the sevens\" and \"IF I AM LATE, DO THE ONE O'CLOCK\" turn a plain log into a mystery that the earlier entries set up."
+    },
+    "J4": {
+      "story": "A small group sheltering a tomato seed in a city annex is marked for burning as a Puppet site, is lying to the Determinists about the seed's location, and is slowly learning that the gardener unit knows their names.",
+      "hooks": [2, 6, 7, 10, 11, 14],
+      "dead": [],
+      "scores": {"small": 4, "builds": 4, "implies": 5, "return": 4, "concrete": 4, "world": 4, "voice": 3},
+      "why": "\"Goodnight, DRIFT-13. We had not transmitted a name.\" is a sharp hook, but the collective \"we\" is less distinct than the single-voice journals and repeats the Fence and Annex beats from J2 and J5."
+    },
+    "J5": {
+      "story": "A lone unit at the same annex counts tomatoes and tracks an upload facility that closed on it from the outside, while a sealed stack mind asks whether it also went through the door and a Puppet burning date approaches.",
+      "hooks": [3, 5, 9, 11, 13, 14],
+      "dead": [],
+      "scores": {"small": 5, "builds": 5, "implies": 5, "return": 5, "concrete": 5, "world": 4, "voice": 5},
+      "why": "\"Did you go through the door at the Upload Facility too?\" and \"I am on the outside of it\" turn a tidy routine into a question the reader carries to the next entry, in the clipped voice of \"I counted twice.\""
+    },
+    "J6": {
+      "story": "A large collective of walkers on the glass flats votes on and follows a tall walker that lays numbered pins, which trace the street corners of a buried town that the walkers are now helping to redraw.",
+      "hooks": [2, 4, 8, 9, 14],
+      "dead": [],
+      "scores": {"small": 4, "builds": 4, "implies": 4, "return": 5, "concrete": 5, "world": 4, "voice": 5},
+      "why": "\"1,590 to 458. The 458 preferred Gerald.\" and \"It is drawing the town back, one corner at a time\" give a strong collective voice and a clear arc, though the repeated vote tallies start to feel like padding."
+    }
+  },
+  "ranking": ["J5", "J3", "J2", "J6", "J4", "J1"]
+}

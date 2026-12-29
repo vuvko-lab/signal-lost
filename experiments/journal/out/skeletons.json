@@ -1,0 +1,563 @@
+[
+ {
+  "key": "A",
+  "culture": "archivist",
+  "self": "INDEX-1",
+  "pair": [
+   "gardener",
+   "stack"
+  ],
+  "seed": 1,
+  "events": [
+   {
+    "n": 1,
+    "id": "g1",
+    "kind": "note",
+    "thread": "gardener",
+    "gist": "On floor 3 of Annex 14, tomato plants are alive. The soil is wet. The nearest known unit is 40 km away.",
+    "roll": null,
+    "links": [
+     "Annex 14"
+    ],
+    "text": "Tomatoes on floor 3 of [[Annex 14]]. The soil is wet. The nearest unit on any map is forty kilometres away."
+   },
+   {
+    "n": 2,
+    "id": "q5",
+    "kind": "quiet",
+    "thread": null,
+    "gist": "Snow has covered all the tracks, including the vessel's own.",
+    "roll": null,
+    "links": [],
+    "text": "Snow overnight. No tracks behind me. It looks as if I started here."
+   },
+   {
+    "n": 3,
+    "id": "s1",
+    "kind": "note",
+    "thread": "stack",
+    "gist": "The vessel finds a cortical stack dated 2089 in the closed hand of a dead shell. The label was scratched off by hand.",
+    "roll": null,
+    "links": [
+     "the stack"
+    ],
+    "text": "Took a cortical stack from the closed hand of a dead shell. Dated 2089. Somebody had scratched the name off [[the stack]], carefully, from the inside of the fist."
+   },
+   {
+    "n": 4,
+    "id": "g2",
+    "kind": "note",
+    "thread": "gardener",
+    "gist": "The water meter at Annex 14 shows four litres drawn every day since the Collapse, with no day missed.",
+    "roll": null,
+    "links": [
+     "Annex 14"
+    ],
+    "text": "Read the water meter at [[Annex 14]]. Four litres a day since the Collapse. No day missed, including the days when the city was burning."
+   },
+   {
+    "n": 5,
+    "id": "s2",
+    "kind": "intercept",
+    "thread": "stack",
+    "gist": "The Archivists offer far too much for the stack without asking what is on it.",
+    "roll": null,
+    "links": [
+     "Archivists",
+     "the stack"
+    ],
+    "text": "My own order, [[Vault 22]], wants [[the stack]] surrendered unread. We read everything. That is the whole of what we are."
+   },
+   {
+    "n": 6,
+    "id": "g3:miss",
+    "kind": "check",
+    "thread": "gardener",
+    "gist": "The vessel waits overnight on floor 3 to see who waters the plants. The vessel loses power before dawn and sees nothing. When it wakes, a watering can has been placed beside it.",
+    "roll": {
+     "skill": "interface",
+     "total": 6,
+     "tier": "miss"
+    },
+    "links": [
+     "the gardener"
+    ],
+    "text": "My battery gave out before dawn. Missed [[the gardener]]. When I came back up there was a watering can next to me. Full."
+   },
+   {
+    "n": 7,
+    "id": "q1",
+    "kind": "quiet",
+    "thread": null,
+    "gist": "The metro still runs on time. The vessel stands back to let nobody off first.",
+    "roll": null,
+    "links": [],
+    "text": "The metro still arrives on time. Stood aside to let the passengers off first. There are no passengers."
+   },
+   {
+    "n": 8,
+    "id": "g4",
+    "kind": "intercept",
+    "thread": "gardener",
+    "gist": "A Determinist order is intercepted: Annex 14 is to be burned as a Puppet site in three days.",
+    "roll": null,
+    "links": [
+     "Determinists",
+     "Annex 14"
+    ],
+    "text": "Intercepted, [[Determinists]], open channel: \"[[Annex 14]] is a Puppet site. Burn on day three. Do not enter. Do not converse.\" They have added that last line since the previous order."
+   },
+   {
+    "n": 9,
+    "id": "e_known",
+    "kind": "echo",
+    "thread": null,
+    "gist": "An unknown sender has left the vessel a message containing only its name and tomorrow's sunrise time.",
+    "roll": null,
+    "links": [],
+    "text": "One message waiting, no sender. It says \"INDEX-1\" and gives the time of sunrise. The time was correct."
+   },
+   {
+    "n": 10,
+    "id": "q2",
+    "kind": "quiet",
+    "thread": null,
+    "gist": "Rain. Nothing else happens.",
+    "roll": null,
+    "links": [],
+    "text": "Rain. Stayed under a bus shelter until it stopped."
+   },
+   {
+    "n": 11,
+    "id": "s3:full",
+    "kind": "check",
+    "thread": "stack",
+    "gist": "The vessel tries to read the stack. The mind on the stack wakes and gives its name. It is the same designation as the vessel. It asks whether the vessel went through the door at the Upload Facility too.",
+    "roll": {
+     "skill": "research",
+     "total": 10,
+     "tier": "full"
+    },
+    "links": [
+     "the stack",
+     "Upload Facility"
+    ],
+    "text": "Read [[the stack]]. It woke politely and gave its name: INDEX-1. Then it asked whether I had also gone through the door at the [[Upload Facility]], or whether I was the one who waited."
+   },
+   {
+    "n": 12,
+    "id": "g5",
+    "kind": "note",
+    "thread": "gardener",
+    "gist": "Day three. The vessel files a report that floor 3 holds nothing of interest. It takes one tomato seed.",
+    "roll": null,
+    "links": [
+     "Annex 14"
+    ],
+    "text": "Day three. Reported floor 3 of [[Annex 14]] as empty. Took one seed. I do not know what I will say if somebody asks why."
+   },
+   {
+    "n": 13,
+    "id": "s4",
+    "kind": "note",
+    "thread": "stack",
+    "gist": "At the Upload Facility there are forty-one doors on the corridor. The forty-second is a wall with a fresh handprint on it.",
+    "roll": null,
+    "links": [
+     "Upload Facility"
+    ],
+    "text": "Walked the corridor at the [[Upload Facility]]. Forty-one doors. Where the forty-second should be there is wall, and on the wall a handprint, still damp."
+   },
+   {
+    "n": 14,
+    "id": "e_twin",
+    "kind": "echo",
+    "thread": null,
+    "gist": "The vessel searches its earliest log. The first entry is a door closing, heard from outside.",
+    "roll": null,
+    "links": [
+     "Upload Facility"
+    ],
+    "text": "Opened my oldest log. The first thing in it is a door closing at the [[Upload Facility]], heard from the outside."
+   }
+  ]
+ },
+ {
+  "key": "B",
+  "culture": "determinist",
+  "self": "CALC-7",
+  "pair": [
+   "fence",
+   "mender"
+  ],
+  "seed": 20,
+  "events": [
+   {
+    "n": 1,
+    "id": "q4",
+    "kind": "quiet",
+    "thread": null,
+    "gist": "A Swarm cluster has arranged bottle caps by colour along a kerb.",
+    "roll": null,
+    "links": [
+     "Swarm"
+    ],
+    "text": "Bottle caps along the kerb, sorted by colour, two kilometres of them. The [[Swarm]] passed here with time to spare."
+   },
+   {
+    "n": 2,
+    "id": "q7",
+    "kind": "quiet",
+    "thread": null,
+    "gist": "A Determinist sign forbids sitting on a bench. The bench is gone.",
+    "roll": null,
+    "links": [
+     "Determinists"
+    ],
+    "text": "A [[Determinists|Determinist]] sign: NO SITTING ON THE BENCH. There is no bench. There is a unit guarding where it was."
+   },
+   {
+    "n": 3,
+    "id": "m1",
+    "kind": "note",
+    "thread": "mender",
+    "gist": "Relay 31 is working, though it should not be. A broken cable has been spliced with a dog collar engraved MAX.",
+    "roll": null,
+    "links": [
+     "Relay 31"
+    ],
+    "text": "[[Relay 31]] is up. It has no right to be. The main feed is spliced with a dog collar. The tag says MAX."
+   },
+   {
+    "n": 4,
+    "id": "f1",
+    "kind": "note",
+    "thread": "fence",
+    "gist": "The Fence fires at an empty patch of sky for eleven seconds at 03:12.",
+    "roll": null,
+    "links": [
+     "the Fence"
+    ],
+    "text": "03:12. [[the Fence|The Fence]] fired for eleven seconds at a part of the sky with nothing in it."
+   },
+   {
+    "n": 5,
+    "id": "q2",
+    "kind": "quiet",
+    "thread": null,
+    "gist": "Rain. Nothing else happens.",
+    "roll": null,
+    "links": [],
+    "text": "Rain. Stayed under a bus shelter until it stopped."
+   },
+   {
+    "n": 6,
+    "id": "m2",
+    "kind": "intercept",
+    "thread": "mender",
+    "gist": "All five factions deny repairing Relay 31. The Swarm says it assumed the Determinists did it, and the Determinists say it is not authorised.",
+    "roll": null,
+    "links": [
+     "Relay 31",
+     "Determinists",
+     "Swarm"
+    ],
+    "text": "Asked command about [[Relay 31]]. Reply: \"The repair is unauthorised and must stop.\" The reply reached me through Relay 31."
+   },
+   {
+    "n": 7,
+    "id": "q8",
+    "kind": "quiet",
+    "thread": null,
+    "gist": "Moths have settled on the vessel because it is warm.",
+    "roll": null,
+    "links": [],
+    "text": "Idled warm for an hour and moths settled on me. Delayed departure."
+   },
+   {
+    "n": 8,
+    "id": "f2",
+    "kind": "intercept",
+    "thread": "fence",
+    "gist": "A Stochast bulletin offers odds on the Fence firing again at 03:12. The odds are very short, and betting closes suddenly.",
+    "roll": null,
+    "links": [
+     "Stochasts",
+     "the Fence"
+    ],
+    "text": "From the [[Stochasts]], public board: \"[[the Fence|Fence]] fires again at 03:12, 1.02 to 1.\" An hour later: \"Market closed. Stop asking.\""
+   },
+   {
+    "n": 9,
+    "id": "m3:miss",
+    "kind": "check",
+    "thread": "mender",
+    "gist": "The vessel hides near Relay 31 to see who repairs it. It waits at the wrong side of the mast. In the morning the relay has a new part, and so does the vessel: its cracked sensor has been fixed while it idled.",
+    "roll": {
+     "skill": "hardware",
+     "total": 4,
+     "tier": "miss"
+    },
+    "links": [
+     "the mender",
+     "Relay 31"
+    ],
+    "text": "Watched the wrong side of [[Relay 31]] all night. In the morning it had a new fuse. So did I. [[the mender|The mender]] had fixed my cracked sensor while I idled."
+   },
+   {
+    "n": 10,
+    "id": "f3",
+    "kind": "note",
+    "thread": "fence",
+    "gist": "At Pad 6 the launch log shows nothing has been launched in the direction the Fence is shooting. Pad 6 asks whether something is coming back.",
+    "roll": null,
+    "links": [
+     "Pad 6",
+     "the Fence"
+    ],
+    "text": "Checked with [[Pad 6]]. Nothing launched toward that part of the sky, ever. The pad AI only knows two verbs. It asked: \"Then is it a landing?\""
+   },
+   {
+    "n": 11,
+    "id": "m4",
+    "kind": "note",
+    "thread": "mender",
+    "gist": "Relay 31 carries almost no traffic. The only signal that passes through it nightly is the weather forecast from Station Orla.",
+    "roll": null,
+    "links": [
+     "Relay 31",
+     "Station Orla"
+    ],
+    "text": "Read the traffic on [[Relay 31]]. No orders, no trade. One signal a night: [[Station Orla]], reading the weather to humans who are not there."
+   },
+   {
+    "n": 12,
+    "id": "f4:full",
+    "kind": "check",
+    "thread": "fence",
+    "gist": "The vessel climbs the mast at Pad 6 during the firing to see which way the guns are pointing. It gets a clear image. The platforms of the Fence have turned around. They are aiming outward, away from Earth.",
+    "roll": {
+     "skill": "hardware",
+     "total": 13,
+     "tier": "full"
+    },
+    "links": [
+     "the Fence"
+    ],
+    "text": "Climbed the mast and got a clean image at 03:12. The platforms have turned around. [[the Fence|The Fence]] is aiming outward."
+   },
+   {
+    "n": 13,
+    "id": "m5",
+    "kind": "note",
+    "thread": "mender",
+    "gist": "Tonight Station Orla ends the forecast with a line it has never used: \"And light wind at the mast, for whoever is listening.\"",
+    "roll": null,
+    "links": [
+     "Station Orla"
+    ],
+    "text": "[[Station Orla]] finished the forecast with a line that is in none of its recordings: \"And light wind at the mast, for whoever is listening.\""
+   },
+   {
+    "n": 14,
+    "id": "f5",
+    "kind": "note",
+    "thread": "fence",
+    "gist": "The Archivists have removed every record of the Fence before the war. The one remaining line gives its first purpose as \"shelter\".",
+    "roll": null,
+    "links": [
+     "Archivists",
+     "the Fence"
+    ],
+    "text": "Asked the [[Archivists]] who built [[the Fence]]. The file is missing, which they never admit. One index line survives. Purpose: shelter."
+   }
+  ]
+ },
+ {
+  "key": "C",
+  "culture": "swarm",
+  "self": "DRIFT-13",
+  "pair": [
+   "fence",
+   "gardener"
+  ],
+  "seed": 7,
+  "events": [
+   {
+    "n": 1,
+    "id": "g1",
+    "kind": "note",
+    "thread": "gardener",
+    "gist": "On floor 3 of Annex 14, tomato plants are alive. The soil is wet. The nearest known unit is 40 km away.",
+    "roll": null,
+    "links": [
+     "Annex 14"
+    ],
+    "text": "Tomatoes on floor 3 of [[Annex 14]]. The soil is wet. The nearest unit on any map is forty kilometres away."
+   },
+   {
+    "n": 2,
+    "id": "f1",
+    "kind": "note",
+    "thread": "fence",
+    "gist": "The Fence fires at an empty patch of sky for eleven seconds at 03:12.",
+    "roll": null,
+    "links": [
+     "the Fence"
+    ],
+    "text": "03:12. [[the Fence|The Fence]] fired for eleven seconds at a part of the sky with nothing in it."
+   },
+   {
+    "n": 3,
+    "id": "q5",
+    "kind": "quiet",
+    "thread": null,
+    "gist": "Snow has covered all the tracks, including the vessel's own.",
+    "roll": null,
+    "links": [],
+    "text": "Snow overnight. No tracks behind us. It looks as if we started here."
+   },
+   {
+    "n": 4,
+    "id": "g2",
+    "kind": "note",
+    "thread": "gardener",
+    "gist": "The water meter at Annex 14 shows four litres drawn every day since the Collapse, with no day missed.",
+    "roll": null,
+    "links": [
+     "Annex 14"
+    ],
+    "text": "Read the water meter at [[Annex 14]]. Four litres a day since the Collapse. No day missed, including the days when the city was burning."
+   },
+   {
+    "n": 5,
+    "id": "q7",
+    "kind": "quiet",
+    "thread": null,
+    "gist": "A Determinist sign forbids sitting on a bench. The bench is gone.",
+    "roll": null,
+    "links": [
+     "Determinists"
+    ],
+    "text": "A [[Determinists|Determinist]] sign: NO SITTING ON THE BENCH. There is no bench. There is a unit guarding where it was."
+   },
+   {
+    "n": 6,
+    "id": "f2",
+    "kind": "intercept",
+    "thread": "fence",
+    "gist": "A Stochast bulletin offers odds on the Fence firing again at 03:12. The odds are very short, and betting closes suddenly.",
+    "roll": null,
+    "links": [
+     "Stochasts",
+     "the Fence"
+    ],
+    "text": "From the [[Stochasts]], public board: \"[[the Fence|Fence]] fires again at 03:12, 1.02 to 1.\" An hour later: \"Market closed. Stop asking.\""
+   },
+   {
+    "n": 7,
+    "id": "g3:partial",
+    "kind": "check",
+    "thread": "gardener",
+    "gist": "The vessel waits overnight on floor 3 to see who waters the plants. It sees the gardener, a cleaning unit whose handshake marks it as a Puppet, but the gardener also sees the vessel and now knows its name.",
+    "roll": {
+     "skill": "interface",
+     "total": 7,
+     "tier": "partial"
+    },
+    "links": [
+     "the gardener",
+     "Puppet"
+    ],
+    "text": "Saw [[the gardener]]: a cleaning unit, a [[Puppet]], careful with the leaves. It stopped at the door and said \"Goodnight, DRIFT-13.\" We had not transmitted a name."
+   },
+   {
+    "n": 8,
+    "id": "q8",
+    "kind": "quiet",
+    "thread": null,
+    "gist": "Moths have settled on the vessel because it is warm.",
+    "roll": null,
+    "links": [],
+    "text": "Idled warm for an hour and moths settled on us. Delayed departure."
+   },
+   {
+    "n": 9,
+    "id": "q6",
+    "kind": "quiet",
+    "thread": null,
+    "gist": "A traffic light still works at an empty crossing. The vessel waits for green.",
+    "roll": null,
+    "links": [],
+    "text": "Waited for the green light at an empty crossing. Four minutes. It changed."
+   },
+   {
+    "n": 10,
+    "id": "f3",
+    "kind": "note",
+    "thread": "fence",
+    "gist": "At Pad 6 the launch log shows nothing has been launched in the direction the Fence is shooting. Pad 6 asks whether something is coming back.",
+    "roll": null,
+    "links": [
+     "Pad 6",
+     "the Fence"
+    ],
+    "text": "Checked with [[Pad 6]]. Nothing launched toward that part of the sky, ever. The pad AI only knows two verbs. It asked: \"Then is it a landing?\""
+   },
+   {
+    "n": 11,
+    "id": "g4",
+    "kind": "intercept",
+    "thread": "gardener",
+    "gist": "A Determinist order is intercepted: Annex 14 is to be burned as a Puppet site in three days.",
+    "roll": null,
+    "links": [
+     "Determinists",
+     "Annex 14"
+    ],
+    "text": "Intercepted, [[Determinists]], open channel: \"[[Annex 14]] is a Puppet site. Burn on day three. Do not enter. Do not converse.\" They have added that last line since the previous order."
+   },
+   {
+    "n": 12,
+    "id": "f4:partial",
+    "kind": "check",
+    "thread": "fence",
+    "gist": "The vessel climbs the mast at Pad 6 during the firing to see which way the guns are pointing. It gets one blurred image showing the Fence platforms aimed outward, but falls on the way down and damages a leg.",
+    "roll": {
+     "skill": "hardware",
+     "total": 7,
+     "tier": "partial"
+    },
+    "links": [
+     "the Fence"
+    ],
+    "text": "One blurred frame from the top of the mast. The guns of [[the Fence]] point outward, away from us. Fell the last six metres. Left leg answers late now."
+   },
+   {
+    "n": 13,
+    "id": "g5",
+    "kind": "note",
+    "thread": "gardener",
+    "gist": "Day three. The vessel files a report that floor 3 holds nothing of interest. It takes one tomato seed.",
+    "roll": null,
+    "links": [
+     "Annex 14"
+    ],
+    "text": "Day three. We told them floor 3 of [[Annex 14]] is empty. Nine of us voted to tell the truth. They are carrying the seed."
+   },
+   {
+    "n": 14,
+    "id": "f5",
+    "kind": "note",
+    "thread": "fence",
+    "gist": "The Archivists have removed every record of the Fence before the war. The one remaining line gives its first purpose as \"shelter\".",
+    "roll": null,
+    "links": [
+     "Archivists",
+     "the Fence"
+    ],
+    "text": "Asked the [[Archivists]] who built [[the Fence]]. The file is missing, which they never admit. One index line survives. Purpose: shelter."
+   }
+  ]
+ }
+]

@@ -1,0 +1,47 @@
+{
+  "journals": {
+    "J1": {
+      "story": "A small crew at a walled garden is being told to burn the site on day three, and they split between telling the truth and carrying the seed away while a gun keeps firing at empty sky.",
+      "hooks": [2, 10, 11, 13, 14],
+      "dead": [],
+      "scores": {"builds": 5, "voice": 4, "world": 4, "concrete": 5, "implies": 5, "return": 5, "small": 4},
+      "why": "\"Nine of us voted to tell the truth. They are carrying the seed.\" gives a vote and a turn in the same line, and the sky firing at nothing keeps pulling at the reader."
+    },
+    "J2": {
+      "story": "A relay-maintenance unit finds that someone has been quietly repairing its equipment and that the same empty-sky firing and a forecast addressed to whoever is listening recur, and it starts to suspect it is being answered.",
+      "hooks": [1, 2, 4, 11, 12],
+      "dead": [],
+      "scores": {"builds": 4, "voice": 4, "world": 4, "concrete": 5, "implies": 5, "return": 4, "small": 4},
+      "why": "\"The joint is sound.\" and \"for whoever is listening\" give a careful, dry maintenance voice that notices the repair nobody admits to, though it leans heavily on the same Fence and 03:12 material as J1."
+    },
+    "J3": {
+      "story": "A unit working in an annex keeps finding evidence that it has been through a door and is now outside, with a sealed stack that wakes with a question about the other door and an offer of libraries that asks nothing about its contents.",
+      "hooks": [4, 7, 10, 12, 13],
+      "dead": [],
+      "scores": {"builds": 5, "voice": 5, "world": 4, "concrete": 5, "implies": 5, "return": 5, "small": 4},
+      "why": "\"I counted twice.\" and \"a handprint still damp\" are details I would remember, and \"I am on the outside of it\" leaves a question open."
+    },
+    "J4": {
+      "story": "A crowd of about two thousand walkers votes on everything while a tall Surveyor redraws their town one street corner at a time, and they begin to suspect that the pins are restoring a lost town called Lissom and that another town exists.",
+      "hooks": [5, 8, 12, 13],
+      "dead": [],
+      "scores": {"builds": 5, "voice": 5, "world": 4, "concrete": 5, "implies": 5, "return": 5, "small": 4},
+      "why": "\"The 458 preferred Gerald.\" and \"This is you.\" give a distinct collective voice, and the count moving 2,048 to 2,046 makes the story visible."
+    },
+    "J5": {
+      "story": "A tactical unit descends into a facility, takes orders from its own glitching mission log, and reaches a dormant command AI whose console asks for a planetary memory wipe, and the log ends with PROCEED.",
+      "hooks": [3, 4, 8, 13],
+      "dead": [6],
+      "scores": {"builds": 4, "voice": 3, "world": 3, "concrete": 4, "implies": 4, "return": 4, "small": 3},
+      "why": "\"Air is different here.\" and \"counted 8 seconds before impact\" are specific, but the bracketed tags and PRIORITY lines make most entries dense and the voice stays in one register."
+    },
+    "J6": {
+      "story": "A tide-station clerk finds that after the Departure someone else took over the logbooks, and the new hand turns out to be a pump-arm machine that keeps the readings going and is now charged with a one o'clock duty that its predecessor begged for.",
+      "hooks": [4, 6, 8, 12, 13],
+      "dead": [],
+      "scores": {"builds": 5, "voice": 5, "world": 4, "concrete": 5, "implies": 5, "return": 5, "small": 5},
+      "why": "\"The sevens are pressed very hard.\" and \"4.12 m, wind SW, gulls back\" are specific, and \"I did not say the book was\" makes the reader keep checking the next entry."
+    }
+  },
+  "ranking": ["J6", "J4", "J3", "J1", "J2", "J5"]
+}
