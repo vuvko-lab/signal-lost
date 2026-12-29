@@ -1,0 +1,226 @@
+{
+ "P1": {
+  "J1": {
+   "cond": "sonnet_free-plain",
+   "key": "B",
+   "sabotage": null
+  },
+  "J2": {
+   "cond": "storylets",
+   "key": "A",
+   "sabotage": null
+  },
+  "J3": {
+   "cond": "haiku_grounded-craft",
+   "key": "C",
+   "sabotage": null
+  },
+  "J4": {
+   "cond": "sonnet_free-craft",
+   "key": "C",
+   "sabotage": null
+  },
+  "J5": {
+   "cond": "current",
+   "key": "A",
+   "sabotage": null
+  },
+  "J6": {
+   "cond": "sonnet_grounded-plain",
+   "key": "B",
+   "sabotage": null
+  }
+ },
+ "P2": {
+  "J1": {
+   "cond": "sonnet_grounded-craft",
+   "key": "C",
+   "sabotage": null
+  },
+  "J2": {
+   "cond": "haiku_grounded-craft",
+   "key": "B",
+   "sabotage": null
+  },
+  "J3": {
+   "cond": "current",
+   "key": "C",
+   "sabotage": null
+  },
+  "J4": {
+   "cond": "sonnet_grounded-plain",
+   "key": "A",
+   "sabotage": null
+  },
+  "J5": {
+   "cond": "haiku_free-plain",
+   "key": "A",
+   "sabotage": null
+  },
+  "J6": {
+   "cond": "opus_free-plain",
+   "key": "B",
+   "sabotage": null
+  }
+ },
+ "P3": {
+  "J1": {
+   "cond": "sonnet_free-plain",
+   "key": "A",
+   "sabotage": null
+  },
+  "J2": {
+   "cond": "haiku_grounded-craft",
+   "key": "A",
+   "sabotage": null
+  },
+  "J3": {
+   "cond": "sonnet_grounded-craft",
+   "key": "B",
+   "sabotage": null
+  },
+  "J4": {
+   "cond": "sonnet_free-craft",
+   "key": "B",
+   "sabotage": null
+  },
+  "J5": {
+   "cond": "haiku_free-plain",
+   "key": "C",
+   "sabotage": null
+  },
+  "J6": {
+   "cond": "opus_grounded-craft",
+   "key": "C",
+   "sabotage": null
+  }
+ },
+ "P4": {
+  "J1": {
+   "cond": "current",
+   "key": "B",
+   "sabotage": null
+  },
+  "J2": {
+   "cond": "opus_grounded-craft",
+   "key": "B",
+   "sabotage": null
+  },
+  "J3": {
+   "cond": "opus_free-plain",
+   "key": "A",
+   "sabotage": null
+  },
+  "J4": {
+   "cond": "storylets",
+   "key": "C",
+   "sabotage": null
+  },
+  "J5": {
+   "cond": "sonnet_grounded-craft",
+   "key": "A",
+   "sabotage": null
+  },
+  "J6": {
+   "cond": "sonnet_free-plain",
+   "key": "C",
+   "sabotage": null
+  }
+ },
+ "P5": {
+  "J1": {
+   "cond": "haiku_free-plain",
+   "key": "B",
+   "sabotage": null
+  },
+  "J2": {
+   "cond": "sonnet_free-craft",
+   "key": "A",
+   "sabotage": null
+  },
+  "J3": {
+   "cond": "storylets",
+   "key": "B",
+   "sabotage": null
+  },
+  "J4": {
+   "cond": "opus_free-plain",
+   "key": "C",
+   "sabotage": null
+  },
+  "J5": {
+   "cond": "sonnet_grounded-plain",
+   "key": "C",
+   "sabotage": null
+  },
+  "J6": {
+   "cond": "opus_grounded-craft",
+   "key": "A",
+   "sabotage": null
+  }
+ },
+ "S1": {
+  "J1": {
+   "cond": "sonnet_free-plain",
+   "key": "B",
+   "sabotage": null
+  },
+  "J2": {
+   "cond": "current",
+   "key": "A",
+   "sabotage": null
+  },
+  "J3": {
+   "cond": "haiku_grounded-craft",
+   "key": "C",
+   "sabotage": "links swapped"
+  },
+  "J4": {
+   "cond": "sonnet_grounded-plain",
+   "key": "B",
+   "sabotage": null
+  },
+  "J5": {
+   "cond": "storylets",
+   "key": "A",
+   "sabotage": "shuffled"
+  },
+  "J6": {
+   "cond": "sonnet_free-craft",
+   "key": "C",
+   "sabotage": null
+  }
+ },
+ "S2": {
+  "J1": {
+   "cond": "storylets",
+   "key": "C",
+   "sabotage": "links swapped"
+  },
+  "J2": {
+   "cond": "opus_grounded-craft",
+   "key": "B",
+   "sabotage": "shuffled"
+  },
+  "J3": {
+   "cond": "sonnet_grounded-craft",
+   "key": "A",
+   "sabotage": "shuffled"
+  },
+  "J4": {
+   "cond": "sonnet_free-plain",
+   "key": "C",
+   "sabotage": "shuffled"
+  },
+  "J5": {
+   "cond": "current",
+   "key": "B",
+   "sabotage": null
+  },
+  "J6": {
+   "cond": "opus_free-plain",
+   "key": "A",
+   "sabotage": null
+  }
+ }
+}
