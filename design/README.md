@@ -32,8 +32,9 @@ A browser-based zero-player RPG (ZPG) in the spirit of [Godville](https://en.wik
 | [assets.md](assets.md) | Audio, visual, font, and effect asset references |
 | [interaction.md](interaction.md) | Vessel-world interaction expansion: zones, inter-vessel events, enhanced commands |
 | [scope.md](scope.md) | MVP priorities, open questions |
+| [shelved.md](shelved.md) | Ideas set aside for later, with what was tried |
 
-Except for `storylets.md`, `setting.md` and `assets.md`, these documents describe the jam version (v1). Where they differ, `storylets.md` is right.
+Except for `storylets.md`, `setting.md`, `assets.md` and `shelved.md`, these documents describe the jam version (v1). Where they differ, `storylets.md` is right.
 
 ---
 

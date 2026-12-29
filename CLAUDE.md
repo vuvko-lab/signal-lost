@@ -77,7 +77,7 @@ Read `design/storylets.md` before changing the generator or adding content. In s
 - Effects leave marks. Marks change the odds of later draws, and some rise to an upper layer (`RISES`)
 - `CALL` (another vessel needs help) and `CAST` (a mind leaving its body) interrupt a mission
 - The operator supports one selected vessel with Boost, Ping and Inject (sections `BOOST`, `PING`, `INJECT`; message words in `WORDS`)
-- Factions change only through marks that rise from what their vessels do. Do not add faction "learning"
+- Factions change only through marks that rise from what their vessels do. Faction "learning" is shelved for later (`design/shelved.md`); do not add it unasked
 - Nothing resets at the end of a mission. A reload starts a new world; never store world state
 - `[[id|Name]]` in entry text becomes a codex link
 
