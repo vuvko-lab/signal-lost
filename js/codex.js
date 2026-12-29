@@ -35,7 +35,7 @@ export function openCodex(id = page) {
   $('codex-page').scrollTop = 0;
 }
 
-const closeCodex = () => $('codex-overlay').classList.add('hidden');
+export const closeCodex = () => $('codex-overlay').classList.add('hidden');
 
 // Opens the page an entry belongs to, at that entry.
 function openEntry(id) {
@@ -79,11 +79,11 @@ function render() {
 function about(w, e) {
   switch (e.kind) {
     case 'world': return `Day ${1 + Math.floor(w.hour / 24)}. ${w.places.length} places, ${w.agents.filter(a => !a.lost).length} vessels on the band, ${w.agents.filter(a => a.lost).length} lost. Seed ${w.seed}.`;
-    case 'place': return `${e.what}. ${e.desc}${e.claimedBy ? ` Held by ${linkTo(w.factions[e.claimedBy])}.` : ''}`;
+    case 'place': return `${e.what}. ${e.desc}${e.roads.length ? ` Roads to ${e.roads.map(id => linkTo(placeById(id))).join(', ')}.` : ''}${e.claimedBy ? ` Held by ${linkTo(w.factions[e.claimedBy])}.` : ''}`;
     case 'faction': return `${CULTURE_DESCRIPTIONS[e.key]} Reach: ${'&#9632;'.repeat(e.reach)}${'&#9633;'.repeat(6 - e.reach)}`;
     case 'agent': {
       const relic = w.things[e.relic];
-      return `${CULTURES[e.culture].name} of ${linkTo(w.factions[e.culture])}. Directive: "${esc(e.directive)}" Glitch: ${esc(e.glitch)}. ${e.mission.count} missions.`
+      return `${CULTURES[e.culture].name} of ${linkTo(w.factions[e.culture])}. Directive: "${esc(e.directive)}" Glitch: ${esc(e.glitch)}. ${e.mission.count} missions.${e.bodies > 1 ? ` Body number ${e.bodies}.` : ''}`
         + (relic ? ` Carries ${linkTo(relic)}.` : '') + (e.lost ? ` Lost on day ${e.lost.day} at ${linkTo(placeById(e.lost.place))}.` : '');
     }
     case 'keeper': {
@@ -107,6 +107,15 @@ function marksList(w, e) {
   return rows.length ? `<h3>WHAT HOLDS TRUE</h3><ul class="codex-marks">${rows.join('')}</ul>` : '';
 }
 
+// How a vessel feels about the others, with the entry that made it so.
+function bondsList(w, e) {
+  const rows = Object.entries(e.bonds || {}).map(([id, b]) => {
+    const from = w.entries.find(x => x.id === b.source);
+    return `<li>${b.n > 0 ? 'Trusts' : 'Holds a grudge against'} ${linkTo(agentById(id))}. ${from ? `<button class="entry-cause" data-entry="${from.id}">since ${esc(from.label.toLowerCase())}, ${stamp(from)}</button>` : ''}</li>`;
+  });
+  return rows.length ? `<h3>BONDS</h3><ul class="codex-marks">${rows.join('')}</ul>` : '';
+}
+
 function entityPage(w, e) {
   const own = e.kind === 'world' ? x => !x.agent
     : e.kind === 'faction' ? x => x.refs.includes(e.id) || (!x.agent && x.faction === e.key)
@@ -115,7 +124,9 @@ function entityPage(w, e) {
   const speaker = x => x.agent && x.agent !== e.id ? `<div class="entry-by">${linkTo(agentById(x.agent))}</div>` : '';
   return `<h2>${esc(cap(e.name))}</h2><p class="codex-about">${about(w, e)}</p>
     ${e.kind === 'faction' ? '<p class="codex-teach"></p>' : ''}
+    ${e.kind === 'agent' && !e.watched && !e.lost ? `<button class="cmd-btn codex-listen" data-listen="${e.id}">LISTEN</button>` : ''}
     ${marksList(w, e)}
+    ${bondsList(w, e)}
     <h3>${e.kind === 'world' ? 'WORLD JOURNAL' : 'ACCOUNTS'}</h3>
     ${list.map(x => `<div class="codex-entry" data-entry-id="${x.id}">${speaker(x)}${entryHTML({ ...x, trial: null })}</div>`).join('') || '<p class="codex-about">No reports yet.</p>'}`;
 }

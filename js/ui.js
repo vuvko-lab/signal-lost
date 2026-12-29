@@ -222,16 +222,18 @@ export function trialRecord(past) {
 
 export function entryHTML(e) {
   const cause = e.because && getState().entries.find(x => x.id === e.because);
+  const chain = (e.chain || []).map(id => getState().entries.find(x => x.id === id)).filter(Boolean)
+    .map(x => `<button class="entry-cause" data-entry="${x.id}">&#8627; ${esc(x.label)}, ${stamp(x)}</button>`).join('');
   const because = cause ? `<button class="entry-cause" data-entry="${cause.id}">&#8627; ${esc(cause.label)}, ${stamp(cause)}</button>` : '';
   const tier = e.tier ? `<span class="tier tier-${e.tier}">${TIER_NAMES[e.tier]}</span>` : '';
   const trial = e.trial?.open ? `
     <div class="trial" data-agent="${e.agent}">
-      <span class="trial-record">${trialRecord(e.trial.past)}</span>
+      <span class="trial-record">${trialRecord(e.trial.past)}${e.trial.lethal && !e.trial.cast ? ' <span class="lethal">The hull would not survive a failure.</span>' : ''}</span>
       <button class="cmd-btn trial-steady" title="Add 3 to the coming roll. Costs 1 signal.">Steady</button>
-      <button class="cmd-btn trial-back" title="Break off the mission. Costs 1 signal.">Call back</button>
+      ${e.trial.cast ? '' : `<button class="cmd-btn trial-back" title="${e.trial.call ? 'Tell it not to go. The other will remember.' : 'Break off the mission.'} Costs 1 signal.">Call back</button>`}
     </div>` : '';
   return `<div class="entry-head"><span class="timestamp">${stamp(e)}</span> <span class="entry-label">${esc(e.label)}</span> ${tier}</div>
-    <div class="entry-text">${renderText(e.text)}</div>${because}${trial}`;
+    <div class="entry-text">${renderText(e.text)}</div>${because}${chain}${trial}`;
 }
 
 // === VESSEL COLUMNS ===
@@ -284,7 +286,7 @@ export function createVesselColumn(vessel) {
       <div class="phase-segments"></div>
       <span class="arc-count" data-tooltip="How many missions this vessel has completed."></span>
     </div>`;
-  area.insertBefore(col, document.getElementById('add-vessel-col'));
+  area.insertBefore(col, area.querySelector('.vessel-dead') || document.getElementById('add-vessel-col'));
 
   // Everything already recorded about it, for a vessel picked up again.
   for (const e of getState().entries.filter(e => e.agent === vessel.id).slice(-20)) appendLogEntry(vessel.id, e);
@@ -313,6 +315,15 @@ export function createVesselColumn(vessel) {
 
   updateVessel(vessel.id);
   return col;
+}
+
+// The living come first. Memorials stand at the end, the latest two only.
+export function tidyMemorials(id) {
+  const col = document.getElementById(`col-${id}`);
+  const area = document.getElementById('vessels-area');
+  if (col) area.insertBefore(col, document.getElementById('add-vessel-col'));
+  const old = [...document.querySelectorAll('.vessel-col.vessel-dead')].slice(0, -2);
+  old.forEach(el => el.remove());
 }
 
 export function showFirstVessel() {

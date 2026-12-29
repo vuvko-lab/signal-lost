@@ -1,15 +1,15 @@
 // === MAIN ENTRY POINT ===
 
 import {
-  createWorld, createVessel, getVessels, getState, tick, worldTick, scan, decaySat, setCallbacks,
-  steady, callBack, teach,
+  createWorld, getVessels, tick, worldTick, scan, decaySat, setCallbacks,
+  steady, callBack, teach, listen,
 } from './game.js';
 import {
   renderBootScreen, hideBootScreen, showGameUI, continueBootAfterLoad, updateBootLoadProgress, finishBootLoading,
-  createVesselColumn, removeVesselColumn, addVesselTab, removeVesselTab, switchToVesselTab, showFirstVessel,
+  createVesselColumn, removeVesselColumn, tidyMemorials, addVesselTab, removeVesselTab, switchToVesselTab, showFirstVessel,
   appendLogEntry, updateVessel, updateOperator, showGlobalEvent, setupTooltips, setupMobileResize, gameAlert, notice,
 } from './ui.js';
-import { setupCodex, refreshCodex } from './codex.js';
+import { setupCodex, refreshCodex, closeCodex } from './codex.js';
 import { initAudio, preloadAudio } from './audio.js';
 
 // === GAME LOOP ===
@@ -58,6 +58,7 @@ setCallbacks({
   onArrival: watch,
   onLost: id => {
     removeVesselColumn(id);
+    tidyMemorials(id);
     removeVesselTab(id);
     showFirstVessel();
   },
@@ -65,20 +66,26 @@ setCallbacks({
 
 // === OPERATOR ===
 
+function pickUp(found) {
+  if (!found) return false;
+  watch(found);
+  switchToVesselTab(found.agent.id);
+  refresh();
+  return true;
+}
+
 function setupOperator() {
   document.addEventListener('click', e => {
     const teachLink = e.target.closest('.teach-link');
     if (teachLink) { e.preventDefault(); return notice(teach(teachLink.dataset.faction, teachLink.dataset.idea)); }
+    const listenTo = e.target.closest('[data-listen]')?.dataset.listen;
+    if (listenTo) { closeCodex(); return pickUp(listen(listenTo)); }
     const trial = e.target.closest('.trial');
     if (trial && e.target.closest('.trial-steady')) notice(steady(trial.dataset.agent));
     if (trial && e.target.closest('.trial-back')) notice(callBack(trial.dataset.agent));
   });
   document.getElementById('add-vessel-btn').addEventListener('click', async () => {
-    const found = scan();
-    if (!found) { await gameAlert('Nothing else is transmitting.'); return; }
-    watch(found);
-    switchToVesselTab(found.agent.id);
-    refresh();
+    if (!pickUp(scan())) await gameAlert('Nothing else is transmitting.');
   });
 }
 
@@ -189,9 +196,9 @@ async function init() {
   initAudio(preloaded);
 
   createWorld(operatorId, seedParam ? Number(seedParam) || 1 : undefined);
-  watch(createVessel());
-  watch(createVessel());
-  getState().agents[1].nextTick += 7000; // so the two do not speak at once
+  // Others are already out there. Tune in to two of them.
+  watch(scan());
+  watch(scan());
   showFirstVessel();
 
   setupCodex();

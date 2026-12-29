@@ -5,7 +5,7 @@
 import { STORYLETS, ARCHETYPES, IDEAS, MARKS } from './storylets.js';
 import {
   getWorld, placeById, agentById, living, viewOf, findMark, oddsFor, leadsTo, addMark, clearMark,
-  addPlace, addKeeper, addRelic, changeReach, claim, release, record, today,
+  addPlace, addKeeper, addRelic, changeReach, claim, release, record, today, changeBond, newBody, forget,
 } from './world.js';
 import { pick, pickWeighted, randInt, random } from './rng.js';
 import { applyVoice } from './voice.js';
@@ -19,12 +19,10 @@ const link = e => e && `[[${e.id}|${e.name}]]`;
 function slots(view) {
   const w = getWorld();
   const { agent, place, faction, story } = view;
-  const others = living().filter(a => a !== agent);
-  const near = others.filter(a => a.place === agent?.place);
   const gone = w.agents.filter(a => a.lost);
   const lost = agentById(story?.lost) || (place?.marks.wreck || place?.marks.grave ? agentById(place.lostAgent) : null)
     || gone.filter(a => a.culture === faction?.key).pop() || null;
-  const other = near.length ? pick(near) : others.length ? pick(others) : null;
+  const { other } = view;
   return {
     self: link(agent), place: link(place), other: link(other), lost: link(lost), faction: link(faction),
     rival: link(w.factions[story?.rival || view.rival]),
@@ -33,9 +31,11 @@ function slots(view) {
     carried: link(w.things[agent?.relic]),
     beast: place?.beast, directive: agent?.directive, newplace: null,
     idea: faction && ideasFor(faction).length ? IDEAS[pick(ideasFor(faction))].name : null,
-    otherAgent: other,
+    otherplace: link(placeById(other?.place)), shell: link(agentById(place?.shellOf)), culprit: link(agentById(w.culprit)),
   };
 }
+
+export const describe = (text, view) => fill(text, slots(view));
 
 const slotNames = text => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]);
 const CHOICE = /\{([^{}]*\/[^{}]*)\}/g; // {a/b/c}
@@ -157,7 +157,7 @@ function log(s, body, view, filled, extra = {}) {
 
 // === EFFECTS ===
 
-function apply(fx, view, filled, source) {
+function apply(fx, view, filled, source, echoed = false) {
   const w = getWorld();
   const { agent, place, faction, story } = view;
   const rival = w.factions[story?.rival || view.rival];
@@ -180,7 +180,15 @@ function apply(fx, view, filled, source) {
       story.marks.taken = { n: 1 };
     }
     if (fx.sell && agent.relic) { Object.assign(w.things[agent.relic], { holder: rival?.id || null, place: null }); agent.relic = null; }
-    if (fx.spread && filled.otherAgent) spreadIdea(faction, w.factions[filled.otherAgent.culture], source);
+    if (fx.spread && view.other) spreadIdea(faction, w.factions[view.other.culture], source);
+    if (view.other) {
+      if (fx.help && !view.other.lost) view.other.integrity = clamp(view.other.integrity + fx.help, 10);
+      if (fx.bond) changeBond(view.other, agent, fx.bond, echoed ? source + 1 : source);
+      if (fx.feel) changeBond(agent, view.other, fx.feel, source);
+    }
+    if (fx.forget) forget(agent);
+    if (fx.newBody) filled.newplace = link(newBody(agent, source));
+    if (fx.unseal) w.culprit = agent.id;
   }
   for (const [spec, by] of Object.entries(fx.leads || {})) {
     const [scope, id] = spec.split(':');
@@ -198,9 +206,14 @@ function apply(fx, view, filled, source) {
   if (fx.hush) w.places.forEach(p => clearMark(p, 'stirring'));
   if (fx.allEnergy) living().forEach(a => { a.energy = clamp(a.energy + fx.allEnergy, 10); });
   if (fx.allHull) living().forEach(a => { a.integrity = Math.max(1, a.integrity + fx.allHull); });
+  if (fx.blame) {
+    const culprit = agentById(w.culprit);
+    changeReach(w.factions[culprit?.culture], -1);
+    if (culprit) living().filter(a => a !== culprit && random() < 0.4).forEach(a => changeBond(a, culprit, -2, source));
+  }
   if (fx.newPlace) filled.newplace = link(addPlace() || pick(w.places.filter(p => p !== place))); // the map has a size: later corridors join known places
   if (fx.newKeeper) { addKeeper(place); filled.keeper = link(w.things[place.keeper]); }
-  if (fx.newRelic) { addRelic(place); filled.relic = link(w.things[place.relic]); }
+  if (fx.newRelic) { addRelic(place); filled.relic = link(w.things[place.relic]) || 'a photograph of the same cupboard'; }
   return risen;
 }
 
@@ -215,20 +228,32 @@ function logRisen(risen, because) {
 
 const nextEntryId = () => { const e = getWorld().entries; return e.length ? e[e.length - 1].id + 1 : 1; };
 
+// What the other vessel writes in its own journal about the same event.
+function echo(text, view, because) {
+  if (!text || !view.other || view.other.lost) return [];
+  const { agent, other } = view;
+  return [record({
+    storylet: null, label: 'From the other side', section: 'CALL', agent: other.id, faction: other.culture, because, refs: [other.id],
+    text: applyVoice(fill(text, { ...slots(view), other: link(agent) }), other),
+  })];
+}
+
 // Log a storylet and apply it. Returns every entry written, the storylet first.
 export function play(s, view) {
   const filled = slots(view);
   const source = nextEntryId();
   if (s.check) {
     const past = getWorld().trials[s.id];
-    const e = log(s, s, view, filled, { trial: { skill: s.check, past: past ? { ...past } : null, open: true } });
+    // Fair warning: would a failure here be more than the hull can take?
+    const lethal = view.agent.integrity + (s.miss.fx?.hull || 0) <= 0;
+    const e = log(s, s, view, filled, { trial: { skill: s.check, past: past ? { ...past } : null, open: true, lethal, call: s.section === 'CALL', cast: s.section === 'CAST' } });
     return [e];
   }
   for (const l of ['world', 'place', 'faction', 'agent']) if (view[l]?.leads) delete view[l].leads[s.id];
   const cause = causeOf(s, view); // before its own effects clear the mark
-  const risen = s.fx ? apply(s.fx, view, filled, source) : [];
+  const risen = s.fx ? apply(s.fx, view, filled, source, !!s.echo) : [];
   const e = log(s, s, view, filled, { because: cause?.id || null });
-  return [e, ...logRisen(risen, e.id)];
+  return [e, ...echo(s.echo, view, e.id), ...logRisen(risen, e.id)];
 }
 
 // 2d6 + skill. 10 or more holds, 7 to 9 costs something, less than 7 misses.
@@ -243,9 +268,9 @@ export function resolveTrial(s, view, trialEntry, bonus = 0) {
   trialEntry.trial.open = false;
   const filled = slots(view);
   const source = nextEntryId();
-  const risen = apply(s[tier].fx || {}, view, filled, source);
+  const risen = apply(s[tier].fx || {}, view, filled, source, !!s[tier].echo);
   const e = log(s, s[tier], view, filled, { tier, because: null });
-  return { tier, entries: [e, ...logRisen(risen, e.id)] };
+  return { tier, entries: [e, ...echo(s[tier].echo, view, e.id), ...logRisen(risen, e.id)] };
 }
 
 // === IDEAS ===

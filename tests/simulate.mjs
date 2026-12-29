@@ -90,6 +90,8 @@ if (process.send) {
   console.log(`entries with a cause  ${Math.round(100 * sum(r => r.caused) / entries)}%`);
   console.log(`vessels lost          ${(sum(r => r.lives.length) / all.length).toFixed(1)} per world, median life ${lives.length ? lives[lives.length >> 1].toFixed(0) : '-'} min`);
   console.log(`trials                held ${share('full')}, at a cost ${share('cost')}, failed ${share('miss')}`);
+  const rate = f => (Object.entries(drawn).filter(([k]) => f(k)).reduce((n, [, c]) => n + c, 0) / all.length).toFixed(1);
+  console.log(`per world             ${rate(k => k.startsWith('call_'))} calls, ${rate(k => k === 'cast_out') / 2} minds sent, ${Object.keys(drawn).filter(k => k.startsWith('st_')).map(k => `${rate(x => x === k)} ${k.slice(3)}`).join(', ')}, ${rate(k => k === 'w_unsealed')} disasters`);
   console.log(`never drawn           ${G.STORYLETS.filter(s => !drawn[s.id]).map(s => s.id).join(', ') || 'none'}`);
 
   const failures = all.flatMap(r => r.bad);
@@ -109,10 +111,13 @@ if (process.send) {
       if (idea && G.teach(key, idea).ok) did.teach++;
       return;
     }
-    const at = living().find(a => a.mission.pending && !a.mission.steady && !a.mission.turnBack);
-    if (at) { const act = at.mission.count % 2 ? 'steady' : 'callBack'; if (G[act](at.id).ok) did[act]++; }
+    const open = living().filter(a => a.mission.pending && !a.mission.steady && !a.mission.turnBack);
+    const call = open.find(a => a.mission.pending.storylet.section === 'CALL');
+    const at = call || open[0];
+    if (at) { const act = call || at.mission.count % 2 === 0 ? 'callBack' : 'steady'; if (G[act](at.id).ok) did[act]++; }
   });
   check(`operator actions work (${JSON.stringify(did)})`, Object.values(did).every(n => n > 0) && problems(world).length === 0);
+  check('a vessel can be told to abandon a call', world.entries.some(e => e.storylet === 'call_turned'));
 
   for (const f of failures.slice(0, 20)) console.log(`  ${f}`);
   console.log(`${((realNow() - started) / 1000).toFixed(1)} s`);

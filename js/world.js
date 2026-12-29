@@ -11,10 +11,10 @@
 
 import { ZONE_TYPES, ZONE_NAMES, CULTURES, CULTURE_KEYS } from './data.js';
 import { MARKS, RISES, KEEPERS, RELICS, BEASTS } from './storylets.js';
-import { pick, randInt, chance } from './rng.js';
+import { pick, pickWeighted, randInt, chance } from './rng.js';
 
 const MAX_PLACES = 10;
-const MAX_ENTRIES = 3000;
+const MAX_ENTRIES = 5000;
 
 let world = null;
 export const getWorld = () => world;
@@ -56,7 +56,13 @@ export function addPlace(type) {
   const names = ZONE_NAMES.filter(n => !used.has(n));
   const kinds = ZONE_TYPES.filter(z => !type || z.type === type);
   const kind = pick(kinds);
-  const place = { ...layer('place', newId('p'), pick(names)), tag: kind.type, what: kind.name, desc: kind.desc, beast: pick(BEASTS), claimedBy: null, since: today() };
+  const place = { ...layer('place', newId('p'), pick(names)), tag: kind.type, what: kind.name, desc: kind.desc, beast: pick(BEASTS), claimedBy: null, roads: [], since: today() };
+  // A road to one or two places already on the map.
+  for (let n = Math.min(world.places.length, randInt(1, 2)); n > 0; n--) {
+    const to = pick(world.places.filter(p => !place.roads.includes(p.id)));
+    place.roads.push(to.id);
+    to.roads.push(place.id);
+  }
   world.places.push(place);
   addKeeper(place);
   addRelic(place);
@@ -134,17 +140,76 @@ export const clearMark = (target, mark) => { if (target) delete target.marks[mar
 // What a storylet's conditions are tested against: the layers one vessel (or a
 // faction, or the world) can see, plus a few marks worked out from numbers.
 
-export function viewOf({ agent = null, place = null, faction = null, story = null }) {
-  const layers = { world, place, faction, agent, story };
+export function viewOf({ agent = null, place = null, faction = null, story = null, other = null }) {
+  const layers = { world, place, faction, agent, story, other };
   const derived = {
     world: { mapped: world.places.length >= MAX_PLACES, searched: !nextRelic() },
     agent: { weary: agent && agent.energy <= 2 },
+    place: { own_shell: agent && place?.marks.shell && place.shellOf === agent.id },
+    other: agent && other ? relation(agent, other) : {},
     faction: {
       spent: faction && faction.reach <= 0 && !faction.marks.fallen,
       idea: faction && Object.keys(faction.marks).some(m => m.startsWith('idea_')),
     },
   };
   return { ...layers, derived };
+}
+
+// How one vessel stands to another. Trust and grudges keep the entry that caused them.
+function relation(agent, other) {
+  const feel = agent.bonds[other.id];
+  const felt = other.bonds[agent.id];
+  const near = agent.place === other.place;
+  return {
+    hurt: !other.lost && other.integrity <= 3,
+    near,
+    far: !near && !placeById(agent.place).roads.includes(other.place),
+    trust: feel?.n > 0 && feel, grudge: feel?.n < 0 && feel,
+    resented: felt?.n < 0 && felt,
+  };
+}
+
+// Whom a vessel has on its mind: the hurt, the ones it has a history with, the ones
+// nearby. Without an uplink it can only hear its own surroundings.
+export function pickOther(agent) {
+  const others = living().filter(a => a !== agent && (world.sat > 0 || a.place === agent.place));
+  if (!others.length) return null;
+  return pickWeighted(others, a => {
+    const r = relation(agent, a);
+    return 1 + (r.hurt ? 5 : 0) + (r.trust || r.grudge ? 3 : 0) + (r.resented ? 3 : 0) + (r.near ? 2 : 0);
+  });
+}
+
+// Changes how `from` feels about `to`. Says whether trust has just turned into a grudge.
+export function changeBond(from, to, by, source) {
+  const old = from.bonds[to.id];
+  const n = Math.max(-5, Math.min(5, (old?.n || 0) + by));
+  // Being let down by a friend is not evened out by the friendship.
+  const now = old?.n > 0 && by < -1 ? Math.min(n, -1) : n;
+  if (now === 0) delete from.bonds[to.id];
+  else from.bonds[to.id] = { n: now, source, before: old?.source, turned: old?.n > 0 && now < 0 };
+}
+
+// The mind wakes somewhere else. The body, and what it carried, stay where they fell.
+export function newBody(agent, source) {
+  const from = placeById(agent.place);
+  const to = pick(world.places.filter(p => p !== from));
+  addMark(from, 'shell', source);
+  from.shellOf = agent.id;
+  dropRelic(agent, from);
+  Object.assign(agent, { place: to.id, integrity: 6, energy: 5, bodies: agent.bodies + 1 });
+  clearMark(agent, 'limp');
+  clearMark(agent, 'failing');
+  addMark(agent, 'rebodied', source);
+  return to;
+}
+
+// A bad transfer costs the faintest bond and a little skill.
+export function forget(agent) {
+  const faintest = Object.keys(agent.bonds).sort((a, b) => Math.abs(agent.bonds[a].n) - Math.abs(agent.bonds[b].n))[0];
+  delete agent.bonds[faintest];
+  const best = Object.keys(agent.skills).sort((a, b) => agent.skills[b] - agent.skills[a])[0];
+  agent.skills[best] = Math.max(1, agent.skills[best] - 1);
 }
 
 const SCOPES = ['story', 'agent', 'place', 'faction', 'world'];
@@ -195,15 +260,18 @@ export function release(key, count) {
   }
 }
 
+function dropRelic(agent, place) {
+  if (!agent.relic) return;
+  const relic = world.things[agent.relic];
+  relic.holder = null;
+  if (!place.relic) { place.relic = relic.id; relic.place = place.id; clearMark(place, 'emptied'); }
+  agent.relic = null;
+}
+
 export function loseAgent(agent, place, source) {
   agent.lost = { day: today(), place: place.id };
   agent.lastSource = source;
-  if (agent.relic) {
-    const relic = world.things[agent.relic];
-    relic.holder = null;
-    if (!place.relic) { place.relic = relic.id; relic.place = place.id; clearMark(place, 'emptied'); }
-    agent.relic = null;
-  }
+  dropRelic(agent, place);
   place.lostAgent = agent.id;
   addMark(place, 'wreck', source);
   return addMark(agent, 'lost', source);

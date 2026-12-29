@@ -49,6 +49,7 @@ See `tools/README.md` for full pipeline docs, scoring criteria, and judge calibr
 | `js/director.js` | Finds eligible storylets, weighs and draws one, applies its effects, resolves trials |
 | `js/world.js` | Layered state (world, places, factions, vessels), marks, the journal |
 | `js/game.js` | Missions, vessel and world ticks, operator actions |
+| `js/sift.js` | Recognises story shapes in a vessel's history (`STORIES`), logs and marks them |
 | `js/voice.js` | Faction speech habits, applied after slots are filled |
 | `js/rng.js` | Seeded random numbers. Game logic must use these, never `Math.random()` |
 | `js/data.js` | Cultures, names, places. Also the jam version's templates, now used only by `tools/` |
@@ -74,6 +75,7 @@ Read `design/storylets.md` before changing the generator or adding content. In s
 - A mission moves through sections: **IDLE → SIGNAL → TRAVERSE → BREACH → (FAULT) → CORE → REBOOT**
 - Each entry is one storylet, drawn by section, archetype, place tag, and marks visible on the vessel, its place, its faction and the world
 - Effects leave marks. Marks change the odds of later draws, and some rise to an upper layer (`RISES`)
+- `CALL` (another vessel needs help) and `CAST` (a mind leaving its body) interrupt a mission
 - Nothing resets at the end of a mission. A reload starts a new world; never store world state
 - `[[id|Name]]` in entry text becomes a codex link
 

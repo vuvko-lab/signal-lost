@@ -43,6 +43,7 @@ js/
   director.js       # Draws storylets and applies what they change
   storylets.js      # The storylets, marks and archetypes (content only)
   world.js          # Layered state: world, places, factions, vessels
+  sift.js           # Recognises stories in what has already happened
   voice.js          # Faction speech habits
   rng.js            # Seeded random numbers
   data.js           # Cultures, names, places; the jam version's templates

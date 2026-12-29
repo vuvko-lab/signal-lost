@@ -1395,3 +1395,8 @@ button.vessel-name { letter-spacing: inherit; text-decoration: none; }
   #operator-notice:empty { display: none; }
   #operator-status { flex: 1; }
 }
+.lethal { color: #ff6b6b; }
+.section-story { border-left: 2px solid #ffd966; padding-left: 8px; }
+.section-story .entry-label { color: #ffd966; }
+.section-call .entry-label, .section-cast .entry-label { color: var(--amber); }
+.codex-listen { margin-top: 10px; color: var(--green); }

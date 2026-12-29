@@ -4,7 +4,8 @@
 //
 // A storylet:
 //   id, label      label is the short name the player learns to recognise
-//   section        where in a mission it fits (the mission phases)
+//   section        where in a mission it fits (the mission phases), or CALL (another vessel
+//                  needs help), CAST (this body is finished), FACTION, WORLD
 //   story          archetypes it belongs to; omit for any
 //   place          location tags it needs; omit for any
 //   culture        cultures it needs; omit for any
@@ -15,10 +16,13 @@
 //   fx.leads       makes one named storylet likelier from now on, for everyone under
 //                  that layer: { 'place:w_lights_arch': 2 }. A storylet with weight 0
 //                  can only happen once something has led to it.
+//   echo           what the other vessel writes in its own journal about it
+//   fx.bond        how {other} now feels about this vessel; fx.feel is the reverse
 //   check          a trial: skill to roll, then `full`, `cost` and `miss` replace fx
 //
 // Slots: {self} {place} {newplace} {keeper} {relic} {carried} {beast} {other} {lost}
-//        {faction} {rival} {directive} {idea}
+//        {faction} {rival} {directive} {idea} {otherplace} {shell} {culprit}
+// `other` can be tested too: other:hurt, :grudge, :trust, :resented, :near, :far
 // A storylet whose slot has nothing to fill it cannot be drawn.
 
 // === MARKS ===
@@ -39,12 +43,21 @@ export const MARKS = {
   opened:    { text: 'There is a known way in.', odds: {} },
   mast_down: { text: 'Its mast is down.', odds: { signal: 0.6 } },
   claimed:   { text: 'Claimed by a faction.', odds: { war: 1.6 } },
+  shell:     { text: 'An empty body was left here.', odds: { memory: 1.4, doubt: 1.3 } },
   // vessels
   limp:      { text: 'Damaged leg. Rolls 1 lower.', odds: {} },
   doubt:     { text: 'Has begun to question orders.', odds: { doubt: 1.6 } },
   noticed:   { text: 'The Architects know its name.', odds: { architect: 2 } },
   heard:     { text: 'Has heard a voice it cannot place.', odds: { doubt: 1.3, signal: 1.4 } },
   tended:    { text: 'Was once repaired by a stranger.', odds: { care: 1.8, war: 0.6 } },
+  rebodied:  { text: 'Left a body behind and woke in another.', odds: { doubt: 1.5, memory: 1.4 } },
+  unanswered: { text: 'Heard a call it could not reach.', odds: { care: 1.8, memory: 1.3 } },
+  betrayed:  { text: 'Was let down by a vessel it trusted.', odds: { war: 1.5, care: 0.6 } },
+  feud:      { text: 'Has a feud.', odds: { war: 1.8 } },
+  sure:      { text: 'Has stopped checking twice.', odds: { loot: 1.4, architect: 1.4, care: 0.8 } },
+  failing:   { text: 'Something in it keeps failing.', odds: { care: 1.5 } },
+  narrow:    { text: 'Came home with almost nothing left.', odds: { care: 1.6, war: 0.6 } },
+  last:      { text: 'The last of its faction on the band.', odds: { memory: 1.8, doubt: 1.3 } },
   // factions
   schism:    { text: 'Divided among themselves.', odds: { doubt: 1.6, war: 1.3 } },
   grief:     { text: 'In mourning.', odds: { memory: 1.8 } },
@@ -63,6 +76,8 @@ export const MARKS = {
   ash_sky:          { text: 'There is ash in the sky.', odds: { fire: 1.4, care: 1.3, signal: 0.7 } },
   architects_awake: { text: 'The Architects are not finished.', odds: { architect: 2.2, war: 1.4 } },
   long_roll:        { text: 'Many vessels have been lost.', odds: { memory: 1.6 } },
+  unsealed:         { text: 'A sealed door has been opened.', odds: {} },
+  loose:            { text: 'Something that was sealed in is loose.', odds: { architect: 1.6, care: 1.3, trade: 0.7 } },
   truce:            { text: 'A truce holds.', odds: { war: 0.3, trade: 1.6, care: 1.3 } },
 };
 
@@ -99,6 +114,19 @@ export const ARCHETYPES = {
   vigil:   { title: 'Find what is left of {lost}', needs: ['place:wreck'], tags: ['memory', 'care'], weight: 3 },
   deep:    { title: 'What moved at {place}', needs: ['place:stirring'], tags: ['architect'], weight: 1.5 },
   survey:  { title: 'Survey of {place}', tags: [], weight: 1.2 },
+  repair:  { title: 'A second opinion at {place}', needs: ['agent:failing'], bans: ['place:keeper_gone'], tags: ['care'], weight: 9 },
+};
+
+// === STORIES ===
+// Shapes the sifter (sift.js) looks for in what has already happened. Each is logged once
+// per vessel, links to the entries that make it up, and leaves its mark.
+export const STORIES = {
+  st_betrayed: { label: 'Trust, then not', mark: 'betrayed', text: '{self} trusted {other}. The entries are still there, in order.' },
+  st_feud:     { label: 'A feud', mark: 'feud', text: '{self} and {other} each have the other on file. Neither file is short.' },
+  st_streak:   { label: 'Unbroken run', mark: 'sure', text: 'Five in a row. {self} has stopped checking twice.' },
+  st_failing:  { label: 'The same fault', mark: 'failing', text: 'Three failures, all in the same subsystem. {self} has logged each of them as the first.' },
+  st_narrow:   { label: 'By a thread', mark: 'narrow', text: '{self} did what it went to do, and had almost no hull left to do it with.' },
+  st_last:     { label: 'The last voice', mark: 'last', text: '{self} is the only voice {faction} have left on the band.' },
 };
 
 export const STORYLETS = [
@@ -109,7 +137,7 @@ export const STORYLETS = [
   { id: 'idle_beast', label: 'Company', section: 'IDLE', tags: ['beast'], text: 'Charging at {place}. {beast} came close enough to be counted, then left.' },
   { id: 'idle_directive', label: 'Old directive', section: 'IDLE', text: 'Ran the old directive again: "{directive}" Nobody was there to receive the result.' },
   { id: 'idle_carry', label: 'Kept thing', section: 'IDLE', tags: ['loot', 'memory'], text: 'Still carrying {carried}. Moved it to a drier compartment.' },
-  { id: 'idle_mesh', label: 'Mesh talk', section: 'IDLE', tags: ['signal', 'trade'], text: 'Traded route tables with {other} over the mesh. Theirs marks {place} as empty.' },
+  { id: 'idle_mesh', label: 'Mesh talk', section: 'IDLE', bans: ['other:grudge', 'other:resented'], tags: ['signal', 'trade'], text: 'Traded route tables with {other} over the mesh. Theirs marks {place} as empty.' },
   { id: 'idle_limp', label: 'Late leg', section: 'IDLE', needs: ['agent:limp'], weight: 1.5, text: 'The left leg still answers late. Planned a route with fewer stairs.' },
   { id: 'idle_limp_fix', label: 'Splint', section: 'IDLE', needs: ['agent:limp'], tags: ['care'], text: 'Cut a splint from a road sign and set the leg. It answers on time now.', fx: { clear: ['agent:limp'] } },
   { id: 'idle_water', label: 'Water line', section: 'IDLE', needs: ['place:flooded'], tags: ['water'], text: 'Marked the water line on the wall at {place}. The last mark is under it.' },
@@ -132,6 +160,37 @@ export const STORYLETS = [
   { id: 'idle_mercy', label: 'Spare cell', section: 'IDLE', needs: ['faction:idea_mercy'], tags: ['care'], text: 'Left a charged cell at the door of {place}, as {faction} now ask. It was gone by noon.', fx: { energy: -1 } },
   { id: 'idle_trade', label: 'Copper price', section: 'IDLE', needs: ['faction:idea_trade'], tags: ['trade'], text: 'Sold eleven kilos of copper to {rival}. They paid in weather reports.', fx: { energy: 1 } },
   { id: 'idle_truce', label: 'Open gate', section: 'IDLE', needs: ['world:truce'], tags: ['trade', 'care'], text: 'The {rival} checkpoint had its gate up. The guard waved.' },
+  { id: 'idle_grudge', label: 'On file', section: 'IDLE', needs: ['other:grudge'], tags: ['war'], text: 'Wrote down what {other} did, with the date. Filed it where it can be found again.' },
+  { id: 'idle_grudge_old', label: 'New hands', section: 'IDLE', needs: ['agent:rebodied', 'other:grudge'], tags: ['war', 'memory'], weight: 2, text: 'New hands, new eyes. Still remember {other}.' },
+  { id: 'idle_trust', label: 'Usual frequency', section: 'IDLE', needs: ['other:trust'], tags: ['care', 'signal'], text: 'Called {other} for no reason. {other} answered for the same one.' },
+  { id: 'idle_hunted', label: 'Being asked for', section: 'IDLE', needs: ['other:resented'], bans: ['other:far'], tags: ['war'], weight: 1.5, text: '{other} has been asking the mesh where {self} is going next.', fx: { leads: { 'agent:in_grudge': 4 } } },
+  { id: 'idle_unanswered', label: 'Open channel', section: 'IDLE', needs: ['agent:unanswered'], tags: ['care', 'memory'], text: 'The channel that call came in on is still open at this end. Left it open.', fx: { clear: ['agent:unanswered'] } },
+  { id: 'idle_rebodied', label: 'Wrong height', section: 'IDLE', needs: ['agent:rebodied'], tags: ['doubt', 'memory'], text: 'Still ducking under doors the old body would have hit.' },
+  { id: 'idle_failing', label: 'Self-test', section: 'IDLE', needs: ['agent:failing'], tags: ['care'], text: 'Ran the self-test until it passed. It took nine runs.' },
+  { id: 'idle_last', label: 'Both sides', section: 'IDLE', needs: ['agent:last'], tags: ['memory'], text: 'Held the evening meeting of {faction}. Moved the motion, seconded it, and objected for the record.' },
+  { id: 'idle_loose', label: 'Doors shut', section: 'IDLE', needs: ['world:loose'], tags: ['architect'], weight: 0.4, text: 'Every shelter on the way to {place} has its door shut and a light on behind it.' },
+
+  // =====================================================================
+  // CALL: another vessel is badly hurt, and this one can hear it
+  // =====================================================================
+  { id: 'call_near', label: 'A call for help', section: 'CALL', bans: ['other:far', 'other:grudge'], check: 'hardware', tags: ['care'], weight: 2, text: '{other} is calling for help from {otherplace}. It is close enough to walk.',
+    full: { text: 'Got to {other} before dark and stayed until the welds had set.', fx: { help: 3, bond: 2, feel: 1 }, echo: '{other} came. Did not ask for anything, and left a spare fuse.' },
+    cost: { text: 'Got to {other} and gave it a plate. It was in use at the time.', fx: { help: 2, hull: -1, bond: 2 }, echo: '{other} came. One of its plates is on this hull now.' },
+    miss: { text: 'Went to the wrong gate. By the time it was the right gate, {other} had stopped calling.', fx: { energy: -2, bond: -2 }, echo: 'Heard {other} walk past, twice. Stopped calling.' } },
+  { id: 'call_refuse', label: 'A call, logged', section: 'CALL', bans: ['other:grudge', 'other:trust', 'other:far'], culture: ['stochast', 'recursive', 'determinist'], tags: ['war'], weight: 1, text: '{other} called for help from {otherplace}. {Weighed it/Checked the orders/Estimated the odds} and went on.', fx: { bond: -3 }, echo: '{other} heard the call and went on. The receipt came through.' },
+  { id: 'call_grudge', label: 'Let it ring', section: 'CALL', needs: ['other:grudge'], tags: ['war'], weight: 3, text: '{other} is calling for help. Let it ring for as long as it did last time.', fx: { bond: -3 }, echo: 'Called {other}. It let the call ring, for a length of time that was not an accident.' },
+  { id: 'call_grudge_go', label: 'Going anyway', section: 'CALL', needs: ['other:grudge'], bans: ['other:far'], tags: ['care'], weight: 0.8, text: '{other} is calling for help. Went, and did not speak until it was done.', fx: { help: 2, bond: 4, feel: 3 }, echo: '{other}, of all of them, came. Neither of us mentioned it.' },
+  { id: 'call_far', label: 'Too far', section: 'CALL', needs: ['other:far'], bans: ['other:grudge'], tags: ['care', 'signal'], weight: 3, text: '{other} is calling from {otherplace}. No road gets there in time. Said so, and stayed on the line.', fx: { bond: 1, mark: ['agent:unanswered'] }, echo: '{other} could hear, and could not come. It stayed on the line.' },
+  { id: 'call_late', label: 'Too late', section: 'CALL', weight: 0, text: 'Reached the place {other} was calling from. The lamp was on.', fx: { mark: ['agent:unanswered'] } },
+  { id: 'call_turned', label: 'Turned round', section: 'CALL', weight: 0, text: 'Halfway to {other}, a voice said to turn round. Turned round.', fx: { bond: -3, mark: ['agent:heard'] }, echo: '{other} was coming. Then it was not.' },
+
+  // =====================================================================
+  // CAST: the body is finished, and the mind may get out over the uplink
+  // =====================================================================
+  { id: 'cast_out', label: 'Leaving the body', section: 'CAST', check: 'interface', text: 'The hull is gone. This body has a minute left at {place}, and the uplink is {thin/noisy/almost clear}. Sending.',
+    full: { text: 'Woke in a borrowed shell at {newplace}. Everything arrived. Counted it twice.', fx: { newBody: true } },
+    cost: { text: 'Woke in a borrowed shell at {newplace}. Something is missing, and there is no way to look up what.', fx: { newBody: true, forget: true } },
+    miss: { text: 'Half of {self} arrived. It asked where the other half was.' } },
 
   // =====================================================================
   // SIGNAL: a mission opens
@@ -145,6 +204,7 @@ export const STORYLETS = [
   { id: 'open_order_burn', label: 'Order: burn', section: 'SIGNAL', story: ['order'], needs: ['faction:pyre_order'], bans: ['place:burned'], tags: ['fire'], weight: 3, text: 'Order from {faction}: {place} is to be burned. "Do not enter. Do not converse."', fx: { mark: ['story:burn'] } },
   { id: 'open_vigil', label: 'Last known vector', section: 'SIGNAL', story: ['vigil'], tags: ['memory'], text: 'The last vector from {lost} ends at {place}. Nobody has been sent. Going anyway.' },
   { id: 'open_survey', label: 'Out of date', section: 'SIGNAL', story: ['survey'], text: 'The newest survey of {place} was made by a unit that no longer exists. Going to make another.' },
+  { id: 'open_repair', label: 'Second opinion', section: 'SIGNAL', story: ['repair'], tags: ['care'], text: 'The keeper at {place} is said to be good with old machines. Going, to ask on behalf of a friend.' },
   { id: 'open_deep', label: 'A door that was shut', section: 'SIGNAL', story: ['deep'], tags: ['architect'], text: 'A door at {place} that was shut in every survey is open in the new one.' },
 
   // =====================================================================
@@ -163,9 +223,14 @@ export const STORYLETS = [
   { id: 'way_ash', label: 'Ash road', section: 'TRAVERSE', needs: ['world:ash_sky'], tags: ['fire'], text: 'Ash on the road to {place}. One other set of tracks, going the other way, running.' },
   { id: 'way_claimed', label: 'Checkpoint', section: 'TRAVERSE', needs: ['place:claimed'], tags: ['war'], text: 'A checkpoint on the approach to {place}. They wanted a document that has not existed for years. Drew one.' },
   { id: 'way_lit', label: 'Lights ahead', section: 'TRAVERSE', needs: ['place:lit'], tags: ['power', 'trade'], text: '{place} is visible from the ridge at night now. Others are walking toward it too.' },
-  { id: 'way_other', label: 'Met on the road', section: 'TRAVERSE', tags: ['care', 'signal'], text: 'Met {other} on the road. Walked together as far as the {bridge/pylon/toll gate} and compared faults.' },
-  { id: 'way_other_idea', label: 'Talk on the road', section: 'TRAVERSE', needs: ['faction:idea'], tags: ['doubt', 'signal'], text: '{other} asked what {faction} have been teaching lately. Told them. They wrote it down.', fx: { spread: true } },
+  { id: 'way_other', label: 'Met on the road', section: 'TRAVERSE', bans: ['other:grudge', 'other:resented'], tags: ['care', 'signal'], text: 'Met {other} on the road. Walked together as far as the {bridge/pylon/toll gate} and compared faults.' },
+  { id: 'way_other_idea', label: 'Talk on the road', section: 'TRAVERSE', needs: ['faction:idea'], bans: ['other:grudge', 'other:resented'], tags: ['doubt', 'signal'], text: '{other} asked what {faction} have been teaching lately. Told them. They wrote it down.', fx: { spread: true } },
   { id: 'way_wreck', label: 'A lamp in the road', section: 'TRAVERSE', needs: ['place:wreck'], tags: ['memory'], text: 'Saw a lamp ahead and signalled. It was {lost}, or the shell. Signalled again before moving on.' },
+  { id: 'way_grudge', label: 'Other side of the road', section: 'TRAVERSE', needs: ['other:grudge'], bans: ['other:far'], tags: ['war'], weight: 1.5, text: 'Passed {other} on the road to {place}. Neither of us signalled.' },
+  { id: 'way_trust', label: 'Waiting at the bridge', section: 'TRAVERSE', needs: ['other:trust'], bans: ['other:far'], tags: ['care'], weight: 1.5, text: '{other} was waiting at the bridge with a charged cell. It had heard about the road.', fx: { energy: 2, hull: 1 } },
+  { id: 'way_shell', label: 'Empty shell', section: 'TRAVERSE', needs: ['place:shell'], bans: ['place:own_shell'], tags: ['memory', 'doubt'], text: 'A body by the road at {place}, with {shell} stencilled on it. {shell} was on the band this morning.' },
+  { id: 'way_shell_own', label: 'The old body', section: 'TRAVERSE', needs: ['place:own_shell'], tags: ['memory', 'doubt'], weight: 2, text: 'Passed the old body at {place}. Someone has closed its eyes.' },
+  { id: 'way_loose', label: 'Tracks', section: 'TRAVERSE', needs: ['world:loose'], tags: ['architect'], weight: 0.4, text: 'Tracks across the road to {place}. They start in the middle of it.', fx: { energy: -1 } },
   { id: 'way_awake', label: 'Same bird twice', section: 'TRAVERSE', needs: ['world:architects_awake'], tags: ['architect'], text: 'The same bird crossed the road three times, left to right, at equal intervals.' },
   { id: 'way_tired', label: 'Running low', section: 'TRAVERSE', needs: ['agent:weary'], weight: 2, text: 'Shut down everything but the legs to reach {place}.' },
 
@@ -197,6 +262,14 @@ export const STORYLETS = [
     full: { text: 'Found the note it does not like and played it. The wall opened.' },
     cost: { text: 'The wall opened. The hum is in the recording now, and in the room.', fx: { mark: ['story:exposed'] } },
     miss: { text: 'Listened too long. Four hours missing from the log, and the wall is open.', fx: { mark: ['agent:noticed', 'story:exposed'] } } },
+  { id: 'in_grudge', label: 'In the doorway', section: 'BREACH', check: 'interface', needs: ['other:resented'], bans: ['other:far'], tags: ['war'], weight: 1, text: '{other} is standing in the doorway at {place}. It has been there for a while.',
+    full: { text: 'Said what should have been said the first time. {other} moved aside.', fx: { bond: 4 }, echo: '{other} said it. Moved aside.' },
+    cost: { text: '{other} took one plate, for the other time, and moved aside.', fx: { hull: -1, bond: 3 }, echo: 'Took one plate from {other}. It is the right size for the gap.' },
+    miss: { text: '{other} had practised what to say, and then did not say anything.', fx: { hull: -3, bond: 2, feel: -3 }, echo: 'Settled it with {other}. It was over sooner than expected.' } },
+  { id: 'in_sealed', label: 'Sealed from outside', section: 'BREACH', check: 'research', place: ['architect', 'reactor', 'orbital'], bans: ['world:loose', 'world:unsealed'], tags: ['architect'], weight: 0.8, text: 'A door at {place} has been welded shut from this side. The way on goes through it.',
+    full: { text: 'Read the welds. They are an apology. Found another way round.' },
+    cost: { text: 'Opened it a hand\'s width and closed it again. Something had already gone past.', fx: { mark: ['place:stirring', 'story:exposed'] } },
+    miss: { text: 'Opened it. The room was empty, and then the corridor was not.', fx: { unseal: true, hull: -1, mark: ['world:unsealed', 'story:exposed'] } } },
   { id: 'in_fire', label: 'Hot door', section: 'BREACH', check: 'hardware', needs: ['faction:pyre_order'], tags: ['fire'], text: 'Smoke under the door at {place}. Someone has been sent here first.',
     full: { text: 'Shut the dampers and let the fire starve.' },
     cost: { text: 'Went in with the fire and stayed ahead of it.', fx: { hull: -1 } },
@@ -261,6 +334,10 @@ export const STORYLETS = [
     full: { text: 'Every chair faces the same way. Added a note about it. The survey had no such note before.', fx: { skill: 'research' } },
     cost: { text: 'One more chair on the second count. Sat in it for a while.', fx: { energy: -1 } },
     miss: { text: 'The rooms no longer add up. Left before the third count.', fx: { mark: ['place:stirring'] } } },
+  { id: 'core_repair', label: 'The workbench', section: 'CORE', story: ['repair'], check: 'interface', tags: ['care'], text: '{keeper} at {place} has cleared a bench and is holding a lamp. "Show me where it goes wrong."',
+    full: { text: '{keeper} found it in four minutes: a hair, human, across two contacts. It asked to keep it.', fx: { hull: 3, clear: ['agent:failing', 'agent:limp'], mark: ['place:met', 'agent:tended'] } },
+    cost: { text: '{keeper} fixed the fault and found two more. "Those are not faults," it said. "That is just you."', fx: { hull: 1, clear: ['agent:failing'], mark: ['place:met', 'agent:doubt'] } },
+    miss: { text: 'It worked perfectly while {keeper} was watching.', fx: { mark: ['place:met'] } } },
   { id: 'core_late', label: 'Too late', section: 'CORE', weight: 0.02, text: 'Someone has been to {place} first. Their tracks go in and come out again, unhurried.', fx: { mark: ['story:cost'] } },
   { id: 'core_plan', label: 'The extra corridor', section: 'CORE', story: ['survey'], bans: ['world:mapped'], check: 'research', text: 'The plan of {place} shows a corridor that the building does not have.',
     full: { text: 'Found the corridor behind a vending machine. It comes out at {newplace}, by a way that is on no map.', fx: { newPlace: true, skill: 'research' } },
@@ -292,6 +369,7 @@ export const STORYLETS = [
   { id: 'end_voice_gone', label: 'Empty hour', section: 'REBOOT', story: ['voice'], needs: ['place:keeper_gone'], tags: ['memory'], weight: 2, text: 'Tuned in at the usual hour out of habit.' },
   { id: 'end_claim', label: 'New sign on the gate', section: 'REBOOT', story: ['order'], needs: ['place:claimed'], tags: ['war'], text: 'There is a new sign on the gate at {place}. It has a spelling mistake in it.' },
   { id: 'end_burn', label: 'Ash in the joints', section: 'REBOOT', story: ['order'], needs: ['place:burned'], tags: ['fire', 'memory'], weight: 2, text: 'Washed twice after {place}. There is still ash in the joints.' },
+  { id: 'end_repair', label: 'Signed off', section: 'REBOOT', story: ['repair'], bans: ['agent:failing'], tags: ['care'], weight: 3, text: 'Back from {place} with a paper tag that says OK, in handwriting. Kept the tag.' },
   { id: 'end_vigil', label: 'One lamp fewer', section: 'REBOOT', story: ['vigil'], needs: ['place:grave'], tags: ['memory'], weight: 2, text: 'Told {faction} where {lost} is. They thanked {self} for the correction to the inventory.' },
 
   // =====================================================================
@@ -320,6 +398,8 @@ export const STORYLETS = [
   // =====================================================================
   // WORLD: drawn on the slow clock, seen by everyone
   // =====================================================================
+  { id: 'w_unsealed', label: 'Something is loose', section: 'WORLD', needs: ['world:unsealed'], tags: ['architect'], weight: 12, text: 'What {culprit} let out of the sealed room has crossed three districts. Everyone has seen it and no two reports agree.', fx: { clear: ['world:unsealed'], mark: ['world:loose'], allHull: -1, blame: true } },
+  { id: 'w_loose_end', label: 'Back behind a door', section: 'WORLD', needs: ['world:loose'], tags: ['care'], weight: 4, text: 'It has not been seen for nine days. At {place} there is a door welded shut, neatly, from this side.', fx: { clear: ['world:loose'] } },
   { id: 'w_flood', label: 'The river moves', section: 'WORLD', needs: ['world:rising_water'], tags: ['water'], weight: 2, text: 'The river has moved into {place}. It brought its own fish.', fx: { mark: ['place:flooded'] } },
   { id: 'w_ebb', label: 'The water goes down', section: 'WORLD', needs: ['world:rising_water'], tags: ['care', 'power'], text: 'The water went down overnight. Nobody opened anything. The mud has footprints in it.', fx: { ebb: true, clear: ['world:rising_water'] } },
   { id: 'w_rain', label: 'Heavy rain', section: 'WORLD', bans: ['place:flooded'], tags: ['water'], weight: 0.6, text: 'Rain for nine days. The lower levels of {place} are gone.', fx: { mark: ['place:flooded'] } },

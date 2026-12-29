@@ -45,6 +45,7 @@
 - [x] Layered state: world, places, factions, vessels
 - [x] World codex with cause links and Signs
 - [x] Operator nudges: steady, call back, teach
+- [x] Bonds between vessels, distress calls, minds that change bodies, story sifter
 - [x] No saved worlds; seeded worlds (`?seed=`)
 
 ## Won't Have
